@@ -70,6 +70,17 @@ logs and debugging. Only one process can open a workspace at a time (see
 [storage.md](storage.md#one-process-per-workspace)), so it never has to tell two live
 workers apart.
 
+## Stopping the worker
+
+Closing the app or stopping the server cancels the worker, which puts its task back to
+PENDING without using an attempt. It also sets the task's `cancel_event`: cancelling a
+coroutine does not stop the thread it waits for, and the process cannot exit before that
+thread does. A transcription checks the event between segments, so it ends within one.
+Work that does not check it, such as a normalization or a model running inside the app,
+still runs to its end first, but its task is already back in the queue. How the server
+waits for all this is in
+[deployment-and-rpc.md](deployment-and-rpc.md#stopping-the-server).
+
 ## Task events
 
 `TaskEventBus` is in-process publish/subscribe, so a UI sharing the event loop with the

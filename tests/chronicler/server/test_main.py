@@ -1,6 +1,12 @@
 """Tests for the server entry point."""
 
+import asyncio
 import errno
+import os
+import signal
+import socket
+import subprocess
+import sys
 from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import uuid4
 
@@ -14,6 +20,7 @@ from chronicler.core.sqlite import SQLiteChronicleRepository, SQLiteTaskReposito
 from chronicler.core.worker_wiring import build_worker_manager
 from chronicler.core.workspace_lock import WorkspaceLock
 from chronicler.server.main import _serve_and_work, run_server
+from tests.paths import REPO_ROOT
 
 
 @pytest.mark.asyncio
@@ -26,28 +33,35 @@ async def test_serve_and_work_runs_both_the_server_and_the_worker_loop():
     """
     worker_manager = MagicMock()
     worker_manager.run_forever = AsyncMock()
+    db_manager = AsyncMock()
 
     with patch("chronicler.server.main.uvicorn.Server") as mock_server_cls:
         mock_server = mock_server_cls.return_value
-        mock_server.serve = AsyncMock()
 
-        await _serve_and_work(app=object(), worker_manager=worker_manager, host="x", port=1)
+        async def serve():
+            await asyncio.sleep(0)  # a real server gives the worker time to start
+
+        mock_server.serve = AsyncMock(side_effect=serve)
+
+        await _serve_and_work(object(), worker_manager, db_manager, "x", 1)
 
         mock_server.serve.assert_awaited_once()
         worker_manager.run_forever.assert_awaited_once()
         worker_manager.stop.assert_called_once()
+        db_manager.close_all.assert_awaited_once()
 
 
 @pytest.mark.asyncio
 async def test_serve_and_work_stops_the_worker_even_if_the_server_fails():
     worker_manager = MagicMock()
     worker_manager.run_forever = AsyncMock()
+    db_manager = AsyncMock()
 
     with patch("chronicler.server.main.uvicorn.Server") as mock_server_cls:
         mock_server_cls.return_value.serve = AsyncMock(side_effect=RuntimeError("port in use"))
 
         with pytest.raises(RuntimeError):
-            await _serve_and_work(app=object(), worker_manager=worker_manager, host="x", port=1)
+            await _serve_and_work(object(), worker_manager, db_manager, "x", 1)
 
     worker_manager.stop.assert_called_once()
 
@@ -80,6 +94,76 @@ async def test_a_queued_task_actually_executes_on_a_server(tmp_path):
             assert fetched.status != TaskStatus.PENDING
     finally:
         await db_manager.close_all()
+
+
+SERVER_WITH_A_SLOW_TASK = """
+import asyncio, sys, time
+from pathlib import Path
+
+from chronicler.core.cancellation import raise_if_cancelled
+from chronicler.core.config import Settings
+from chronicler.core.processing.handlers import TranscribeHandler
+from chronicler.server import main
+
+def work():  # in a thread, checking between segments, as the transcriber does
+    print("transcribing", flush=True)
+    for _ in range(600):
+        raise_if_cancelled()
+        time.sleep(0.1)
+
+async def transcribe(self, task, update_progress):
+    await asyncio.to_thread(work)
+
+TranscribeHandler.handle_transcribe = transcribe
+main.get_settings = lambda: Settings(workspace_path=Path(sys.argv[1]), api_key="key")
+main.run_server("127.0.0.1", int(sys.argv[2]))
+"""
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="cannot send these signals to one process")
+@pytest.mark.parametrize("stop_signal", [signal.SIGINT, signal.SIGTERM])
+@pytest.mark.asyncio
+async def test_stopping_a_server_returns_its_transcription_to_the_queue(tmp_path, stop_signal):
+    """Ticket 089: it stayed WORKING, which the next start turned into FAILED."""
+    workspace = tmp_path / "workspace"
+    db_manager = DatabaseManager(workspace)
+    await db_manager.init_archive()
+    async with db_manager.get_archive_session() as session:
+        task = await SQLiteTaskRepository(session).create(
+            Task(type=TaskType.TRANSCRIBE, max_attempts=1)
+        )
+    await db_manager.close_all()
+    with socket.socket() as free:
+        free.bind(("127.0.0.1", 0))
+        port = free.getsockname()[1]
+
+    server = subprocess.Popen(
+        [sys.executable, "-c", SERVER_WITH_A_SLOW_TASK, str(workspace), str(port)],
+        cwd=REPO_ROOT,
+        env={**os.environ, "HOME": str(tmp_path)},
+        stdout=subprocess.PIPE,
+        text=True,
+    )
+    try:
+        assert server.stdout is not None
+        for line in server.stdout:
+            if line.strip() == "transcribing":
+                break
+        server.send_signal(stop_signal)
+        exit_code = server.wait(timeout=10)
+    finally:
+        server.kill()
+        server.communicate()
+
+    await db_manager.init_archive()
+    try:
+        async with db_manager.get_archive_session() as session:
+            stopped = await SQLiteTaskRepository(session).get_by_id(task.id)
+    finally:
+        await db_manager.close_all()
+    assert stopped is not None
+    assert (stopped.status, stopped.attempts) == (TaskStatus.PENDING, 0)
+    assert exit_code == 0
 
 
 def test_a_server_on_a_workspace_open_elsewhere_exits_with_the_reason(

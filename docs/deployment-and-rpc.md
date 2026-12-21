@@ -113,6 +113,18 @@ aiosqlite connections are bound to the event loop that created them.
 Before this, tasks queued against a server were never executed at all — `run_server()`
 never created a `WorkerManager`.
 
+### Stopping the server
+
+SIGINT (Ctrl-C) and SIGTERM (`systemctl stop`, `docker stop`) both stop it cleanly.
+`_serve_and_work` waits for Uvicorn to finish, cancels the worker once, waits until it has
+put its task back in the queue, and closes the databases. The next start runs that task
+again. A transcription stops at its next segment, so give the service manager's stop timeout
+room for one; past the timeout the process is killed and the task counts as interrupted.
+
+Uvicorn raises the signal again after it has shut down, which for SIGTERM would end the
+process before any of that. So a handler that does nothing is installed while it serves. The
+original handlers are back during the rest of the shutdown, so a second SIGTERM ends it at once.
+
 ## Capabilities: the server answers, the client asks
 
 `ServerInfo.capabilities` is how a client finds out what the service layer can actually

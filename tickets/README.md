@@ -317,7 +317,7 @@ but nothing blocks it, so it can be taken at any time.
 
 - [ ] [088-D4 The version in the source is behind the release again](088-D4_version_drift_check.md) · medium · XS
 
-- [ ] [089-M15 Stopping the server fails the transcription it is running](089-M15_server_stop_fails_transcription.md) · medium · S
+- [x] [089-M15 Stopping the server fails the transcription it is running](089-M15_server_stop_fails_transcription.md) · medium · S
 
 - [ ] [090-M16 Imported transcript files are never deleted](090-M16_imports_folder_never_emptied.md) · medium · S · after 087
 

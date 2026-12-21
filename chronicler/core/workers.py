@@ -163,6 +163,9 @@ class WorkerManager:
         try:
             await self.handlers[task.type](task, update_progress)
         except asyncio.CancelledError:
+            # Cancelling a coroutine does not stop the thread it waits for, and the process
+            # cannot exit until that thread ends.
+            cancelled.set()
             await self._return_to_queue(task)
             raise
         except TaskCancelledError:
