@@ -4,7 +4,7 @@ from uuid import uuid4
 
 import pytest
 
-from chronicler.core.models import TaskStatus, TaskType
+from chronicler.core.models import Task, TaskStatus, TaskType
 from chronicler.core.processing.regex_guard import UnsafePatternError
 from chronicler.core.services.task_service import TaskService
 from chronicler.core.sqlite import SQLiteTaskRepository
@@ -111,14 +111,29 @@ async def test_queue_import_append_true_is_recorded_in_task_data():
 
 
 @pytest.mark.asyncio
-async def test_retry_task_puts_it_back_on_the_queue():
-    repo = MagicMock(spec=SQLiteTaskRepository)
-    repo.update_status = AsyncMock()
-    task_id = uuid4()
+@pytest.mark.parametrize(
+    ("status", "data", "expected"),
+    [
+        (TaskStatus.DONE, '{"title": "Recap"}', {"title": "Recap", "run": 1}),
+        (TaskStatus.DONE, '{"run": 1}', {"run": 2}),
+        (TaskStatus.DONE, None, {"run": 1}),
+        # The same run once more: whatever it already saved must be recognised.
+        (TaskStatus.FAILED, '{"run": 1}', {"run": 1}),
+        (TaskStatus.CANCELLED, '{"title": "Recap"}', {"title": "Recap"}),
+    ],
+)
+async def test_retry_task_queues_a_new_run_only_for_a_finished_task(
+    async_session, status, data, expected
+):
+    repo = SQLiteTaskRepository(async_session)
+    task = await repo.create(Task(type=TaskType.SUMMARIZE, status=status, data=data))
 
-    await TaskService(repo).retry_task(task_id)
+    await TaskService(repo).retry_task(task.id)
 
-    repo.update_status.assert_awaited_once_with(task_id, TaskStatus.PENDING)
+    queued = await repo.get_by_id(task.id)
+    assert queued is not None
+    assert queued.status == TaskStatus.PENDING
+    assert json.loads(queued.data or "{}") == expected
 
 
 @pytest.mark.asyncio

@@ -5,7 +5,7 @@ from sqlalchemy import literal_column, select, text
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from chronicler.core.models import Speaker, TranscriptLine
-from chronicler.core.project_database import DBSpeaker, DBTranscriptLine
+from chronicler.core.project_database import DBSavedResult, DBSpeaker, DBTranscriptLine
 from chronicler.core.sqlite.known_speaker_repository import normalize_speaker_name
 from chronicler.core.sqlite.patterns import fts_query
 
@@ -74,6 +74,17 @@ class SQLiteTranscriptRepository:
                 line.speaker_name = db.speaker.name
             lines.append(line)
         return lines
+
+    async def record_result(self, result_id: UUID) -> bool:
+        """
+        Records that a task run saved its lines, in the same transaction as the lines.
+        Returns False if that run was already recorded. See docs/tasks.md.
+        """
+        if await self.session.get(DBSavedResult, str(result_id)) is not None:
+            return False
+        self.session.add(DBSavedResult(id=str(result_id)))
+        await self.session.flush()
+        return True
 
     async def add_lines(self, lines: list[TranscriptLine]) -> None:
         db_lines = [

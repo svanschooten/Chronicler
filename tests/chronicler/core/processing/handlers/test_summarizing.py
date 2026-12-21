@@ -10,11 +10,14 @@ from chronicler.core.config import Settings
 from chronicler.core.database_manager import DatabaseManager
 from chronicler.core.models import Chronicle, Task, TaskType, TranscriptLine
 from chronicler.core.processing.handlers import SummarizeHandler
+from chronicler.core.services.task_service import TaskService
 from chronicler.core.sqlite import (
     SQLiteChronicleRepository,
     SQLiteSummaryRepository,
+    SQLiteTaskRepository,
     SQLiteTranscriptRepository,
 )
+from chronicler.core.worker_wiring import build_worker_manager
 from tests.chronicler.core.processing.handlers.helpers import read_chronicle
 from tests.services import build_services
 
@@ -115,14 +118,17 @@ class TestHandleSummarize:
         try:
             chronicle = await _chronicle_with_transcript(db_manager)
             handlers = SummarizeHandler(db_manager, settings=_settings())
-            task = Task(type=TaskType.SUMMARIZE, chronicle_id=chronicle.id, data="{}")
+            tasks = [
+                Task(type=TaskType.SUMMARIZE, chronicle_id=chronicle.id, data="{}")
+                for _ in range(2)
+            ]
 
             with patch(
                 "chronicler.core.llm.client.OpenAiCompatibleClient._request",
                 return_value={"choices": [{"message": {"content": "x"}}]},
             ):
-                await handlers.handle_summarize(task, _noop_progress)
-                await handlers.handle_summarize(task, _noop_progress)
+                for task in tasks:
+                    await handlers.handle_summarize(task, _noop_progress)
 
             assert [s.number for s in await _summaries(db_manager, chronicle.id)] == [1, 2]
         finally:
@@ -261,4 +267,60 @@ class TestHandleSummarize:
             assert await service.summaries.list_summaries(chronicle.id) == []
         finally:
             await session.close()
+            await db_manager.close_all()
+
+
+class TestRunningTheSameTaskTwice:
+    """Ticket 087: the summary is committed before the archive row is updated."""
+
+    @pytest.mark.asyncio
+    async def test_a_retry_after_the_summary_was_saved_keeps_the_one_it_has(self, tmp_path):
+        db_manager = DatabaseManager(tmp_path)
+        await db_manager.init_archive()
+        try:
+            chronicle = await _chronicle_with_transcript(db_manager)
+            handlers = SummarizeHandler(db_manager, settings=_settings())
+            task = Task(type=TaskType.SUMMARIZE, chronicle_id=chronicle.id, data="{}")
+            with patch(
+                "chronicler.core.llm.client.OpenAiCompatibleClient._request",
+                return_value={"choices": [{"message": {"content": "x"}}]},
+            ) as model:
+                with (
+                    patch.object(SummarizeHandler, "reconcile", side_effect=RuntimeError("locked")),
+                    pytest.raises(RuntimeError, match="locked"),
+                ):
+                    await handlers.handle_summarize(task, _noop_progress)
+                calls = model.call_count
+
+                await handlers.handle_summarize(task, _noop_progress)
+
+            assert len(await _summaries(db_manager, chronicle.id)) == 1
+            assert model.call_count == calls, "the model must not run again"
+            assert (await read_chronicle(db_manager, chronicle.id)).status == "Summarized"
+        finally:
+            await db_manager.close_all()
+
+    @pytest.mark.asyncio
+    async def test_run_again_on_a_finished_summary_writes_a_new_one(self, tmp_path):
+        """Through the service and the worker, as the Tasks view does it."""
+        db_manager = DatabaseManager(tmp_path)
+        await db_manager.init_archive()
+        try:
+            chronicle = await _chronicle_with_transcript(db_manager)
+            worker = build_worker_manager(db_manager, settings=_settings())
+            with patch(
+                "chronicler.core.llm.client.OpenAiCompatibleClient._request",
+                return_value={"choices": [{"message": {"content": "x"}}]},
+            ):
+                async with db_manager.get_archive_session() as session:
+                    task = await TaskService(SQLiteTaskRepository(session)).queue_summarize(
+                        chronicle.id
+                    )
+                await worker.process_tasks()
+                async with db_manager.get_archive_session() as session:
+                    await TaskService(SQLiteTaskRepository(session)).retry_task(task.id)
+                await worker.process_tasks()
+
+            assert [s.number for s in await _summaries(db_manager, chronicle.id)] == [1, 2]
+        finally:
             await db_manager.close_all()

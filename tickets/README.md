@@ -313,7 +313,7 @@ Bugs, small enough for one patch release. 087 and 091 can damage a transcript.
 091 comes after four smaller tickets because it is the only M here and its window is short,
 but nothing blocks it, so it can be taken at any time.
 
-- [ ] [087-H5 Retrying an append import or a summary saves its result twice](087-H5_retry_repeats_saved_work.md) · high · S
+- [x] [087-H5 Retrying an append import or a summary saves its result twice](087-H5_retry_repeats_saved_work.md) · high · S
 
 - [x] [088-D4 The version in the source is behind the release again](088-D4_version_drift_check.md) · medium · XS
 

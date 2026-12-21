@@ -11,7 +11,7 @@ import pytest
 
 from chronicler.core.database_manager import DatabaseManager
 from chronicler.core.models import Chronicle, Task, TaskType, TranscriptLine
-from chronicler.core.processing.handlers import ImportHandler
+from chronicler.core.processing.handlers import CleanHandler, ImportHandler
 from chronicler.core.processing.importers import DefaultImporter, RegexImporter
 from chronicler.core.sqlite import SQLiteChronicleRepository, SQLiteTranscriptRepository
 from tests.chronicler.core.processing.handlers.helpers import read_chronicle
@@ -525,5 +525,126 @@ async def test_handle_import_parses_without_holding_the_database(tmp_path):
             lines = await SQLiteTranscriptRepository(session).get_lines()
         carol = next(line for line in lines if line.speaker_name == "Carol")
         assert carol.start_time == 10.0
+    finally:
+        await db_manager.close_all()
+
+
+async def _append_task(db_manager: DatabaseManager) -> Task:
+    """An append import of two lines, onto a chronicle that has one line."""
+    chronicle_id = uuid4()
+    async with db_manager.get_archive_session() as session:
+        await SQLiteChronicleRepository(session).create(Chronicle(id=chronicle_id, title="Session"))
+    async with db_manager.transaction(chronicle_id) as session:
+        repo = SQLiteTranscriptRepository(session)
+        speaker = await repo.get_or_create_speaker("Alice")
+        await repo.add_lines(
+            [
+                TranscriptLine(
+                    speaker_id=speaker.id,
+                    speaker_name="Alice",
+                    text="old",
+                    start_time=0.0,
+                    end_time=1.0,
+                )
+            ]
+        )
+    file = db_manager.get_imports_path() / "more.txt"
+    file.write_text("Alice: hello\nBob: there\n")
+    return Task(
+        type=TaskType.IMPORT,
+        chronicle_id=chronicle_id,
+        data=json.dumps({"file_path": str(file), "append": True}),
+    )
+
+
+async def _texts(db_manager: DatabaseManager, task: Task) -> list[str]:
+    async with await db_manager.get_project_session(str(task.chronicle_id)) as session:
+        return [line.text for line in await SQLiteTranscriptRepository(session).get_lines()]
+
+
+@pytest.mark.asyncio
+async def test_retrying_an_append_that_failed_after_saving_adds_its_lines_once(tmp_path):
+    """Ticket 087: the lines are committed before the archive row is updated."""
+    db_manager = DatabaseManager(tmp_path)
+    await db_manager.init_archive()
+    try:
+        task = await _append_task(db_manager)
+        handlers = ImportHandler(db_manager)
+        with (
+            patch.object(ImportHandler, "reconcile", side_effect=RuntimeError("locked")),
+            pytest.raises(RuntimeError, match="locked"),
+        ):
+            await handlers.handle_import(task, _noop_progress)
+
+        await handlers.handle_import(task, _noop_progress)
+
+        assert await _texts(db_manager, task) == ["old", "hello", "there"]
+        chronicle = await read_chronicle(db_manager, task.chronicle_id)
+        assert chronicle.speakers_count == 2, "the retry still finishes the step that failed"
+    finally:
+        await db_manager.close_all()
+
+
+@pytest.mark.asyncio
+async def test_a_retried_append_is_recognised_after_one_of_its_lines_was_deleted(tmp_path):
+    db_manager = DatabaseManager(tmp_path)
+    await db_manager.init_archive()
+    try:
+        task = await _append_task(db_manager)
+        handlers = ImportHandler(db_manager)
+        await handlers.handle_import(task, _noop_progress)
+        async with db_manager.transaction(task.chronicle_id) as session:
+            repo = SQLiteTranscriptRepository(session)
+            [hello] = [line for line in await repo.get_lines() if line.text == "hello"]
+            await repo.delete_line(hello.id)
+
+        await handlers.handle_import(task, _noop_progress)
+
+        assert await _texts(db_manager, task) == ["old", "there"]
+    finally:
+        await db_manager.close_all()
+
+
+@pytest.mark.asyncio
+async def test_a_retried_append_is_recognised_after_a_clean_merged_all_its_lines(tmp_path):
+    """The clean folds them into the line before, so none of them is left to find."""
+    db_manager = DatabaseManager(tmp_path)
+    await db_manager.init_archive()
+    try:
+        task = await _append_task(db_manager)
+        file = db_manager.get_imports_path() / "more.txt"
+        file.write_text("Alice: hello\nAlice: again\n")
+        handlers = ImportHandler(db_manager)
+        with (
+            patch.object(ImportHandler, "reconcile", side_effect=RuntimeError("locked")),
+            pytest.raises(RuntimeError, match="locked"),
+        ):
+            await handlers.handle_import(task, _noop_progress)
+        await CleanHandler(db_manager).handle_clean(
+            Task(type=TaskType.CLEAN, chronicle_id=task.chronicle_id), _noop_progress
+        )
+        assert await _texts(db_manager, task) == ["old hello again"]
+
+        await handlers.handle_import(task, _noop_progress)
+
+        assert await _texts(db_manager, task) == ["old hello again"]
+    finally:
+        await db_manager.close_all()
+
+
+@pytest.mark.asyncio
+async def test_running_a_finished_append_again_adds_its_lines_again(tmp_path):
+    """*Run again* on a DONE task asks for a second result, not for a repeat to be skipped."""
+    db_manager = DatabaseManager(tmp_path)
+    await db_manager.init_archive()
+    try:
+        task = await _append_task(db_manager)
+        handlers = ImportHandler(db_manager)
+        await handlers.handle_import(task, _noop_progress)
+
+        task.data = json.dumps({**json.loads(task.data or "{}"), "run": 1})
+        await handlers.handle_import(task, _noop_progress)
+
+        assert await _texts(db_manager, task) == ["old", "hello", "there", "hello", "there"]
     finally:
         await db_manager.close_all()

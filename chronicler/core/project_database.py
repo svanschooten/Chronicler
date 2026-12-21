@@ -67,6 +67,17 @@ class DBAudioSource(ProjectBase):
     speaker: Mapped[DBSpeaker | None] = relationship(lazy="selectin")
 
 
+class DBSavedResult(ProjectBase):
+    """
+    The result id of a task run whose lines were appended, written with them. The lines
+    cannot tell: a clean can merge them away. See docs/tasks.md.
+    """
+
+    __tablename__ = "saved_results"
+
+    id: Mapped[str] = mapped_column(String(36), primary_key=True)
+
+
 class DBSummary(ProjectBase):
     __tablename__ = "summaries"
 

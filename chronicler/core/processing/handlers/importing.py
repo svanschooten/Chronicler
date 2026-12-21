@@ -46,19 +46,21 @@ class ImportHandler(HandlerBase):
 
         async with self.transaction(chronicle_id) as session:
             repo = SQLiteTranscriptRepository(session)
-            if append:
-                existing_lines = await repo.get_lines()
-                # Lines added while this parsed move the end of the timeline; times are
-                # offsets from it, so they shift with it.
-                shift = max((line.end_time for line in existing_lines), default=0.0) - start_offset
-                for line in lines:
-                    line.start_time += shift
-                    line.end_time += shift
+            if append and not await repo.record_result(self.result_id(task)):
+                logger.info(f"Task {task.id} already added its lines; not adding them again")
             else:
-                await repo.delete_all_lines()
+                if append:
+                    # Lines added while this parsed move the end of the timeline; times are
+                    # offsets from it, so they shift with it.
+                    end = max((line.end_time for line in await repo.get_lines()), default=0.0)
+                    for line in lines:
+                        line.start_time += end - start_offset
+                        line.end_time += end - start_offset
+                else:
+                    await repo.delete_all_lines()
 
-            await self.attach_speakers(repo, lines)
-            await repo.add_lines(lines)
+                await self.attach_speakers(repo, lines)
+                await repo.add_lines(lines)
 
         await self.reconcile(chronicle_id)
 

@@ -36,6 +36,15 @@ class SummarizeHandler(HandlerBase):
         session = await self.project_session(chronicle_id)
         async with session:
             lines = await SQLiteTranscriptRepository(session).get_lines()
+            summaries = await SQLiteSummaryRepository(session).list_summaries()
+
+        summary_id = self.result_id(task)
+        saved = next((summary for summary in summaries if summary.id == summary_id), None)
+        if saved is not None:
+            logger.info(f"Task {task.id} already wrote summary {saved.number}; not repeating it")
+            await self.reconcile(chronicle_id, summaries=len(summaries))
+            await update_progress(100)
+            return saved
 
         if not lines:
             raise ValueError("This chronicle has no transcript to summarize")
@@ -66,6 +75,7 @@ class SummarizeHandler(HandlerBase):
             number = await repo.next_number()
             summary = await repo.add(
                 Summary(
+                    id=summary_id,
                     number=number,
                     title=data.get("title") or f"Summary {number}",
                     content=draft.content,
