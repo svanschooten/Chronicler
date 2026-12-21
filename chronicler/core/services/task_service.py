@@ -2,7 +2,7 @@ import json
 from typing import Any
 from uuid import UUID
 
-from chronicler.core.models import Task, TaskStatus, TaskType
+from chronicler.core.models import RUN_KEY, Task, TaskStatus, TaskType
 from chronicler.core.processing.regex_guard import compile_pattern
 from chronicler.core.rpc import service
 from chronicler.core.sqlite import SQLiteTaskRepository
@@ -181,8 +181,17 @@ class TaskService:
         )
 
     async def retry_task(self, task_id: UUID) -> None:
-        """Puts a finished task back on the queue for one more attempt."""
-        await self.repository.update_status(task_id, TaskStatus.PENDING)
+        """
+        Puts a finished task back on the queue. For a DONE task that is a new run, which
+        saves a second result; otherwise it is the same run once more, and anything that run
+        already saved is kept instead of saved again. See docs/tasks.md.
+        """
+        task = await self.repository.get_by_id(task_id)
+        data = None
+        if task is not None and task.status == TaskStatus.DONE:
+            payload = json.loads(task.data) if task.data else {}
+            data = json.dumps({**payload, RUN_KEY: payload.get(RUN_KEY, 0) + 1})
+        await self.repository.update_status(task_id, TaskStatus.PENDING, data=data)
 
     async def search_tasks(self, query: str) -> list[Task]:
         return await self.repository.search(query)

@@ -98,6 +98,13 @@ class TranscriptMatch(BaseModel):
     has_more: bool = False
 
 
+RUN_KEY = "run"
+"""
+Payload key counting how often a finished task was run again. Results saved by an earlier
+run are not mistaken for this one's. See docs/tasks.md.
+"""
+
+
 class Task(BaseModel):
     id: uuid.UUID = Field(default_factory=uuid.uuid4)
     type: TaskType

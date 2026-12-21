@@ -170,12 +170,17 @@ class SQLiteTaskRepository:
         await self.session.commit()
         return [Task.model_validate(row) for row in rows]
 
-    async def update_status(self, task_id: UUID, status: str, error: str | None = None) -> None:
+    async def update_status(
+        self, task_id: UUID, status: str, error: str | None = None, data: str | None = None
+    ) -> None:
+        """Sets the status, and with `data` replaces the payload in the same write."""
         result = await self.session.execute(select(DBTask).where(DBTask.id == str(task_id)))
         db_task = result.scalar_one_or_none()
         if db_task:
             db_task.status = status
             db_task.error = error
+            if data is not None:
+                db_task.data = data
             if status == TaskStatus.PENDING:
                 db_task.progress = 0
                 db_task.error = None
