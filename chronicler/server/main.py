@@ -1,9 +1,13 @@
 import asyncio
 import logging
 import secrets
+import signal
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 
 import uvicorn
+from uvicorn.server import HANDLED_SIGNALS
 
 from chronicler.core.config import Settings, get_settings
 from chronicler.core.database_manager import DatabaseManager, NewerSchemaError
@@ -56,7 +60,7 @@ def run_server(host: str = "0.0.0.0", port: int = 8000):
 
     worker_manager = build_worker_manager(db_manager)
 
-    asyncio.run(_serve_and_work(app, worker_manager, host, port))
+    asyncio.run(_serve_and_work(app, worker_manager, db_manager, host, port))
 
 
 def served_services() -> list[type]:
@@ -98,11 +102,39 @@ def build_rpc_server(db_manager: DatabaseManager, settings: Settings) -> RpcServ
     )
 
 
-async def _serve_and_work(app, worker_manager: WorkerManager, host: str, port: int) -> None:
-    """Runs the HTTP server and the worker loop together on one event loop."""
+@contextmanager
+def _outlive_stop_signals() -> Iterator[None]:
+    """
+    Uvicorn shuts down on a stop signal, puts back the handlers it found and raises the
+    signal again. The default handler for SIGTERM would end the process right there, before
+    the running task is back in the queue, so while serving there is one that does nothing.
+    Restored afterwards, so a second SIGTERM still ends a shutdown that takes too long.
+    """
+    previous = {stop: signal.signal(stop, lambda *_: None) for stop in HANDLED_SIGNALS}
+    try:
+        yield
+    finally:
+        for stop, handler in previous.items():
+            signal.signal(stop, handler)
+
+
+async def _serve_and_work(
+    app, worker_manager: WorkerManager, db_manager: DatabaseManager, host: str, port: int
+) -> None:
+    """
+    Runs the HTTP server and the worker loop together on one event loop. Once the server
+    has stopped, waits for the worker to put its task back in the queue. See docs/tasks.md.
+    """
     config = uvicorn.Config(app, host=host, port=port, log_config=None)
     uvicorn_server = uvicorn.Server(config)
+    # A task of its own, cancelled once and waited for: gather would leave it behind, or
+    # cancel it again halfway through returning its task to the queue.
+    worker = asyncio.create_task(worker_manager.run_forever())
     try:
-        await asyncio.gather(uvicorn_server.serve(), worker_manager.run_forever())
+        with _outlive_stop_signals():
+            await uvicorn_server.serve()
     finally:
         worker_manager.stop()
+        worker.cancel()
+        await asyncio.wait({worker})
+        await db_manager.close_all()

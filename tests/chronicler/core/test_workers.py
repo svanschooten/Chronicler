@@ -1,5 +1,7 @@
 import asyncio
 import sqlite3
+import threading
+import time
 from contextlib import contextmanager
 from dataclasses import dataclass
 from unittest.mock import AsyncMock, patch
@@ -9,6 +11,7 @@ import pytest
 import pytest_asyncio
 from sqlalchemy.exc import OperationalError
 
+from chronicler.core.cancellation import raise_if_cancelled
 from chronicler.core.database import DBChronicle
 from chronicler.core.database_manager import DatabaseManager
 from chronicler.core.models import Task, TaskStatus, TaskType
@@ -820,3 +823,62 @@ async def test_cancelling_does_not_touch_a_finished_task(tasks):
     async with tasks.sessions() as session:
         assert not await SQLiteTaskRepository(session).cancel(task.id, while_working=True)
     assert (await tasks.get_by_id(task.id)).status == TaskStatus.DONE
+
+
+@pytest.mark.asyncio
+async def test_stopping_the_worker_stops_the_thread_its_task_runs_in(tasks):
+    """Ticket 089: the process waits for that thread before it can exit."""
+    started, finished = threading.Event(), threading.Event()
+    give_up = time.monotonic() + 5
+
+    def work():
+        started.set()
+        try:
+            while time.monotonic() < give_up:
+                raise_if_cancelled()
+                time.sleep(0.01)
+        finally:
+            finished.set()
+
+    async def handler(_task, _progress):
+        await asyncio.to_thread(work)
+
+    manager = WorkerManager(tasks.sessions)
+    manager.register_handler(TaskType.TRANSCRIBE, handler)
+    task = await tasks.create(Task(type=TaskType.TRANSCRIBE, max_attempts=1))
+    runner = asyncio.create_task(manager.run_forever(interval=0.01))
+    assert await asyncio.to_thread(started.wait, 5)
+    runner.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await runner
+
+    assert await asyncio.to_thread(finished.wait, 1), "the thread carried on"
+    assert (await tasks.get_by_id(task.id)).status == TaskStatus.PENDING
+
+
+@pytest.mark.asyncio
+async def test_stopping_the_worker_does_not_requeue_a_task_the_user_cancelled(tasks):
+    """The cancel can still be waiting for the task to notice when the worker stops."""
+    started = asyncio.Event()
+    cleanup = AsyncMock()
+
+    async def handler(_task, _progress):
+        started.set()
+        await asyncio.Event().wait()
+
+    manager = WorkerManager(tasks.sessions)
+    manager.register_handler(TaskType.TRANSCRIBE, handler)
+    manager.register_cleanup(TaskType.TRANSCRIBE, cleanup)
+    task = await tasks.create(Task(type=TaskType.TRANSCRIBE, max_attempts=1))
+    runner = asyncio.create_task(manager.run_forever(interval=0.01))
+    await asyncio.wait_for(started.wait(), 5)
+    async with tasks.sessions() as session:
+        assert await SQLiteTaskRepository(session).cancel(task.id, while_working=True)
+    runner.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await runner
+
+    assert (await tasks.get_by_id(task.id)).status == TaskStatus.CANCELLED
+    # Its handler never saw the cancel, so its source would stay marked as running.
+    cleanup.assert_awaited_once()
+    assert cleanup.await_args.args[0].error == "Cancelled"

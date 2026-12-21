@@ -69,8 +69,9 @@ class WorkerManager:
 
     def register_cleanup(self, task_type: TaskType, cleanup: Cleanup):
         """
-        Runs for a task that recovery fails, the one failure its handler never saw, so the
-        handler's own failure path did not run either.
+        Runs for a task whose end its handler never saw, so the handler's own failure path
+        did not run either: one that recovery fails, or one cancelled just before the
+        worker was stopped.
         """
         self.cleanups[task_type] = cleanup
 
@@ -163,6 +164,9 @@ class WorkerManager:
         try:
             await self.handlers[task.type](task, update_progress)
         except asyncio.CancelledError:
+            # Cancelling a coroutine does not stop the thread it waits for, and the process
+            # cannot exit until that thread ends.
+            cancelled.set()
             await self._return_to_queue(task)
             raise
         except TaskCancelledError:
@@ -206,13 +210,26 @@ class WorkerManager:
         PENDING without using an attempt. One try only, so a locked database holds up
         shutdown for at most its busy timeout; if it fails, recovery at the next start
         picks the task up instead.
+
+        A task the user cancelled just before stays cancelled. Its handler was stopped
+        before it noticed, so the cleanup runs here in its place.
         """
         logger.info(f"Task {task.id} ({task.type.value}) stopped, returning it to the queue")
         try:
             async with self._tasks() as tasks:
-                await tasks.update_status(task.id, TaskStatus.PENDING)
+                if await tasks.return_to_queue(task.id):
+                    return
+                current = await tasks.get_by_id(task.id)
         except Exception:
             logger.warning(f"Task {task.id}: could not return it to the queue", exc_info=True)
+            return
+        cleanup = self.cleanups.get(task.type)
+        if current is None or current.status != TaskStatus.CANCELLED or cleanup is None:
+            return
+        try:
+            await cleanup(current)
+        except Exception:
+            logger.exception(f"Cleaning up after cancelled task {task.id} failed")
 
     async def _record_outcome(
         self, write: Callable[[SQLiteTaskRepository], Awaitable[None]]
