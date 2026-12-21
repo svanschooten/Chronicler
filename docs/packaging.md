@@ -174,9 +174,9 @@ from there via `[tool.hatch.version]`, so the wheel filename, the package metada
 `chronicler.__version__` — which the thin-client handshake compares across the wire — all
 follow that single line.
 
-1. Edit `__version__` in `chronicler/__init__.py` to the number you are about to tag. This
-   is a required step, not a courtesy: the handshake needs an exact match, so a source
-   checkout with a stale value refuses a server built from the tag.
+1. Edit `__version__` in `chronicler/__init__.py` to the number you are about to tag. The
+   handshake needs an exact match, so a source checkout with a stale value would refuse a
+   server built from the tag.
 2. Commit, tag, push the tag.
 3. Publish the GitHub release for that tag. That fires `release-workflow.yml`, which
    builds both binaries from the spec and attaches them to the release.
@@ -192,12 +192,11 @@ Every job checks out the tag, also on a manual run (`workflow_dispatch`): the `t
 names both the release and the commit that is checked and built, whichever branch the run
 was started from. Only the workflow files themselves come from that branch.
 
-**The tag decides what gets built.** The workflow's `version` job reads the release tag,
-strips a leading `v` if there is one (`v1.0.9` and `1.0.9` both land as `1.0.9`), and
-`pack` stamps that number over `__version__` in its own checkout before running
-PyInstaller. So step 1 is what keeps the source honest, but forgetting it cannot ship a
-binary that reports the wrong version — the tag wins. Nothing is committed back; the
-branch only tracks the version because you edited it.
+**The tag and the source must agree.** The workflow's `version` job checks out the tag,
+strips a leading `v` if there is one (`v1.0.9` and `1.0.9` both mean `1.0.9`), and fails if
+`__version__` is a different number. Both build jobs wait for it. If it fails, the release
+exists but has no binaries: delete the release and its tag, set `__version__`, commit, and
+tag again.
 
 A tag that is not three dot-separated numbers after the `v` fails the job on purpose —
 `tests/chronicler/test_basic.py` asserts `__version__` matches `\d+\.\d+\.\d+`, and the
