@@ -42,6 +42,25 @@ looks at WORKING rows. *Run again* works on it like on any finished task. Other 
 short, so cancelling one that is already running is refused instead of relabelling work
 that carries on.
 
+## Running a task twice
+
+A handler commits its result to the chronicle's database, then updates the archive row, and
+only then does the worker write DONE. A failure or a crash in between runs the task again
+with its result already saved. Replacing work (an overwriting import, a clean, a
+transcription) can simply be repeated. An append import and a summary add to what is there,
+so they have to recognise their own result:
+
+- The ids they save come from `HandlerBase.result_id`, a `uuid5` of the task's id, its run
+  number and the line's index. They commit in the same transaction as the result, so either
+  both are there or neither is.
+- A task that finds one of its ids in the project database skips to `reconcile`. A summary
+  checks before it calls the model. For an import any one line is enough, because lines can
+  be deleted before the retry.
+
+*Run again* on a DONE task does ask for a second result. `TaskService.retry_task` raises the
+run number (`run` in the payload) for a DONE task only, which gives new ids. On a FAILED or
+CANCELLED task it stays the same, so whatever was already saved is still recognised.
+
 ## Listing and clearing finished tasks
 
 `TaskService.list_tasks(include_finished=False)` returns only PENDING and WORKING tasks,

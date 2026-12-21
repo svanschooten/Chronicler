@@ -6,12 +6,12 @@ from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid5
 
 from chronicler.core.config import Settings, get_settings
 from chronicler.core.database_manager import DatabaseManager
 from chronicler.core.file_staging import confine_to_directory
-from chronicler.core.models import Task, TranscriptLine
+from chronicler.core.models import RUN_KEY, Task, TranscriptLine
 from chronicler.core.reconcile import reconcile
 from chronicler.core.sqlite import SQLiteChronicleRepository, SQLiteTranscriptRepository
 
@@ -44,6 +44,15 @@ class HandlerBase:
     @staticmethod
     def task_data(task: Task) -> dict[str, Any]:
         return json.loads(task.data) if task.data else {}
+
+    @classmethod
+    def result_id(cls, task: Task, part: int = 0) -> UUID:
+        """
+        The id for part `part` of what this run of `task` saves. A task that is retried
+        after its result was committed finds that id already there, and does not save it a
+        second time. See docs/tasks.md.
+        """
+        return uuid5(task.id, f"{cls.task_data(task).get(RUN_KEY, 0)}:{part}")
 
     @staticmethod
     def require_field(data: dict[str, Any], field: str, task_kind: str) -> Any:
