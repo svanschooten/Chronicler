@@ -321,7 +321,7 @@ but nothing blocks it, so it can be taken at any time.
 
 - [ ] [090-M16 Imported transcript files are never deleted](090-M16_imports_folder_never_emptied.md) · medium · S · after 087
 
-- [ ] [091-H6 Restoring a snapshot can lose a write that is still running](091-H6_restore_loses_running_write.md) · high · M
+- [x] [091-H6 Restoring a snapshot can lose a write that is still running](091-H6_restore_loses_running_write.md) · high · M
 
 - [ ] [092-L20 An API key with a non-ASCII character gives a 500](092-L20_non_ascii_api_key.md) · low · XS
 

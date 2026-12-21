@@ -94,6 +94,10 @@ chronicle id, never a path:
 - `transaction(id)` is the way to write. It commits when the block ends and rolls back if
   it raises, so a handler holds no `try / commit / except: rollback` and never calls
   `commit` itself.
+  It holds the chronicle's write lock throughout. SQLite allows one writer at a time anyway;
+  what the lock adds is that a restore waits for it (see
+  [Restoring a previous version](#restoring-a-previous-version)). An `asyncio.Lock` cannot be taken twice, so
+  never open a second transaction on the same chronicle inside one.
 - `get_project_session(id)` is for reads. The caller closes it with `async with`.
 - `snapshot_project(id, destination)` copies it, for Clean and the zip export.
 - All three take `must_exist`, which turns an unknown chronicle into `LookupError` and a
@@ -104,8 +108,9 @@ chronicle id, never a path:
 
 **Keep a transaction short.** Project databases use SQLite's rollback journal, so a
 transaction that has read holds a lock that stops anyone else committing, and one that has
-written stops everyone else writing. Another writer waits `busy_timeout` (5 seconds) and
-then fails with "database is locked". Slow work therefore happens outside the transaction:
+written stops everyone else writing. Another `transaction` on the chronicle waits its turn
+for as long as that takes, and any other connection waits `busy_timeout` (5 seconds) and then
+fails with "database is locked". Slow work therefore happens outside the transaction:
 Import parses the file first, and Clean reads the lines, cleans them on a worker thread,
 then writes the result in a short transaction only if the lines are still the ones it read
 (it starts again from the new lines otherwise, and gives up after three tries). Both can
@@ -242,17 +247,22 @@ snapshot fails the task so nothing is rewritten without a way back.
 1. accepts only a file name matching this chronicle's own `before-<kind>-<id>-<stamp>.db` in
    its snapshots folder, so no path and no other chronicle's copy gets through, and refuses
    one a newer Chronicler wrote;
-2. takes the chronicle's own lock, which `_project_engine` also takes. The transcript view
+2. takes the chronicle's write lock, which `transaction` holds until it has committed. A
+   write that is still running is waited for, and is in the snapshot of step 4; one that
+   starts later lands in the restored file. Without this, on Linux, the write was reported
+   as saved into a file that had just been replaced;
+3. takes the chronicle's own lock, which `_project_engine` also takes. The transcript view
    loads three panels at once, and any of them would otherwise reopen the file between
    closing it and the swap;
-3. closes the engine and saves the current state as a `restore` snapshot;
-4. copies the snapshot beside the live file, rebuilds its search index (the index is keyed on
+4. closes the engine and saves the current state as a `restore` snapshot;
+5. copies the snapshot beside the live file, rebuilds its search index (the index is keyed on
    an implicit rowid that SQLite may renumber, and a stale one finds the wrong lines, see
    [search.md](search.md)), and renames it over the live file with `os.replace`. The snapshot
    stays, so a restore can be repeated.
 
 Then `restore_snapshot` reads the speaker count, duration and status back from the restored
-file. A session still open on the file can make the swap fail on Windows; it is retried a
+file. A session that only reads is not waited for: on Linux it finishes on the old file.
+Still open on the file, it can make the swap fail on Windows; it is retried a
 few times and then reported. `NullPool` (ticket 031) is what keeps idle connections from
 holding the file.
 

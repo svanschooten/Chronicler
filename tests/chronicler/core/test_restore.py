@@ -2,14 +2,16 @@
 
 import asyncio
 import json
+import time
 from types import SimpleNamespace
+from unittest.mock import patch
 from uuid import uuid4
 
 import pytest
 import pytest_asyncio
 
-from chronicler.core.database_manager import DatabaseManager
-from chronicler.core.models import Task, TaskType
+from chronicler.core.database_manager import DatabaseManager, _swap_in
+from chronicler.core.models import Task, TaskType, TranscriptLine
 from chronicler.core.processing.handlers import CleanHandler, ImportHandler
 from chronicler.core.sqlite import SQLiteTranscriptRepository
 from tests.projects import register_chronicle
@@ -223,3 +225,89 @@ async def test_restoring_through_the_service_refreshes_the_workspace_record(tmp_
         assert restored.speakers_count == 2
     finally:
         await db_manager.close_all()
+
+
+async def _add_line(repo, text):
+    speaker = await repo.get_or_create_speaker("Alice")
+    await repo.add_lines(
+        [
+            TranscriptLine(
+                speaker_id=speaker.id,
+                speaker_name="Alice",
+                text=text,
+                start_time=9.0,
+                end_time=10.0,
+            )
+        ]
+    )
+
+
+@pytest.mark.asyncio
+async def test_a_restore_waits_for_a_write_that_is_still_running(workspace):
+    """Ticket 091: the write reported success, into a file that had been replaced."""
+    db_manager, handlers, chronicle_id = workspace
+    await _import(handlers, db_manager, chronicle_id, "Alice: Original\n")
+    await _import(handlers, db_manager, chronicle_id, "Alice: Replacement\n")
+    (snapshot,) = await db_manager.list_snapshots(chronicle_id)
+    written, may_commit = asyncio.Event(), asyncio.Event()
+
+    async def write():
+        async with db_manager.transaction(chronicle_id) as session:
+            await _add_line(SQLiteTranscriptRepository(session), "Just typed")
+            written.set()
+            await may_commit.wait()
+
+    writing = asyncio.create_task(write())
+    await written.wait()
+    restoring = asyncio.create_task(db_manager.restore_project(chronicle_id, snapshot.name))
+    done, _ = await asyncio.wait({restoring}, timeout=0.5)
+    waited = not done
+    may_commit.set()
+    await writing
+    await restoring
+
+    assert waited, "the restore replaced the file under a running write"
+    assert await _texts(db_manager, chronicle_id) == ["Original"]
+    [safety] = [s for s in await db_manager.list_snapshots(chronicle_id) if s.kind == "restore"]
+    await db_manager.restore_project(chronicle_id, safety.name)
+    assert await _texts(db_manager, chronicle_id) == ["Replacement", "Just typed"]
+
+
+@pytest.mark.asyncio
+async def test_a_write_that_starts_during_a_restore_lands_in_the_restored_file(workspace):
+    db_manager, handlers, chronicle_id = workspace
+    await _import(handlers, db_manager, chronicle_id, "Alice: Original\n")
+    await _import(handlers, db_manager, chronicle_id, "Alice: Replacement\n")
+    (snapshot,) = await db_manager.list_snapshots(chronicle_id)
+    writes = []
+
+    async def write():
+        async with db_manager.transaction(chronicle_id) as session:
+            await _add_line(SQLiteTranscriptRepository(session), "Just typed")
+
+    def swap(source, live):
+        # Runs in a worker thread, at the moment nothing may write.
+        writes.append(asyncio.run_coroutine_threadsafe(write(), loop))
+        time.sleep(0.2)
+        assert not writes[0].done()
+        _swap_in(source, live)
+
+    loop = asyncio.get_running_loop()
+    with patch("chronicler.core.database_manager._swap_in", side_effect=swap):
+        await db_manager.restore_project(chronicle_id, snapshot.name)
+    await asyncio.wrap_future(writes[0])
+
+    assert await _texts(db_manager, chronicle_id) == ["Original", "Just typed"]
+
+
+@pytest.mark.asyncio
+async def test_a_failed_write_does_not_block_the_next_one(workspace):
+    db_manager, _handlers_, chronicle_id = workspace
+    with pytest.raises(RuntimeError, match="broken"):
+        async with db_manager.transaction(chronicle_id):
+            raise RuntimeError("broken")
+
+    async with asyncio.timeout(5), db_manager.transaction(chronicle_id) as session:
+        await _add_line(SQLiteTranscriptRepository(session), "Second try")
+
+    assert await _texts(db_manager, chronicle_id) == ["Second try"]
