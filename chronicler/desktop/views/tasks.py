@@ -5,7 +5,7 @@ from uuid import UUID
 
 import flet as ft
 
-from chronicler.core.models import Task, TaskStatus
+from chronicler.core.models import Task, TaskStatus, TaskType
 from chronicler.core.services.services import Services
 from chronicler.core.services.task_service import CANCELLABLE_WHILE_WORKING
 from chronicler.desktop.dialogs import Choice, ask_choice
@@ -17,6 +17,7 @@ logger = logging.getLogger(__name__)
 TIMESTAMP_FORMAT = "%Y-%m-%d %H:%M"
 
 RETRYABLE = (TaskStatus.FAILED, TaskStatus.DONE, TaskStatus.CANCELLED)
+"""Except a DONE import: its file was deleted, so there is nothing to run it on again."""
 CANCELLABLE = (TaskStatus.PENDING, TaskStatus.WORKING)
 
 POLL_SECONDS = 2.0
@@ -240,7 +241,9 @@ class TasksView(ft.Column):
                     tooltip=t("tasks.cancel_tooltip"),
                 )
             )
-        if task.status in RETRYABLE:
+        if task.status in RETRYABLE and not (
+            task.type == TaskType.IMPORT and task.status == TaskStatus.DONE
+        ):
             trailing.append(
                 ft.IconButton(
                     icon=ft.Icons.REFRESH,

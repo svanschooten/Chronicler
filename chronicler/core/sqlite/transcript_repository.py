@@ -75,16 +75,17 @@ class SQLiteTranscriptRepository:
             lines.append(line)
         return lines
 
-    async def record_result(self, result_id: UUID) -> bool:
+    async def has_result(self, result_id: UUID) -> bool:
+        """Whether `record_result` was committed for this task run."""
+        return await self.session.get(DBSavedResult, str(result_id)) is not None
+
+    async def record_result(self, result_id: UUID) -> None:
         """
-        Records that a task run saved its lines, in the same transaction as the lines.
-        Returns False if that run was already recorded. See docs/tasks.md.
+        Records that a task run saved its lines, in the same transaction as the lines. A run
+        that is already recorded fails it. See docs/tasks.md.
         """
-        if await self.session.get(DBSavedResult, str(result_id)) is not None:
-            return False
         self.session.add(DBSavedResult(id=str(result_id)))
         await self.session.flush()
-        return True
 
     async def add_lines(self, lines: list[TranscriptLine]) -> None:
         db_lines = [

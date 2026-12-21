@@ -308,7 +308,8 @@ class RpcServer:
                                 ),
                             )
                         buffer.write(chunk)
-            except HTTPException:
+            except BaseException:
+                # A full disk or a cancelled request too, not only a file over the cap.
                 file_path.unlink(missing_ok=True)
                 raise
 

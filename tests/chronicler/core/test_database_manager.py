@@ -1,4 +1,5 @@
 import asyncio
+import json
 import sqlite3
 import threading
 import time
@@ -10,7 +11,10 @@ from sqlalchemy.exc import OperationalError
 
 from chronicler.core.database import DBChronicle
 from chronicler.core.database_manager import _MIGRATIONS_ROOT, DatabaseManager, NewerSchemaError
+from chronicler.core.file_staging import sanitize_stage_name
+from chronicler.core.models import Task, TaskStatus, TaskType
 from chronicler.core.project_database import DBSpeaker
+from chronicler.core.sqlite import SQLiteTaskRepository
 from chronicler.core.workspace_lock import WorkspaceLock, WorkspaceLockedError
 from tests.projects import forget_chronicle, register_chronicle
 
@@ -662,3 +666,36 @@ class TestLinkedLocation:
 
         assert not (tmp_path / "gone").exists()
         await db_manager.close_all()
+
+
+@pytest.mark.asyncio
+async def test_opening_a_workspace_deletes_staged_files_no_task_needs(tmp_path):
+    """Ticket 090. A task that can still run, or run again, keeps its file."""
+    db_manager = DatabaseManager(tmp_path)
+    await db_manager.init_archive()
+    imports = db_manager.get_imports_path()
+    kept = {}
+    async with db_manager.get_archive_session() as session:
+        tasks = SQLiteTaskRepository(session)
+        for status in TaskStatus:
+            file = imports / sanitize_stage_name("notes.txt")
+            file.write_text("Alice: hi\n")
+            kept[status] = file
+            await tasks.create(
+                Task(type=TaskType.IMPORT, status=status, data=json.dumps({"file_path": str(file)}))
+            )
+        await tasks.create(Task(type=TaskType.CLEAN))  # a task with no payload
+    await db_manager.close_all()
+    orphan = imports / sanitize_stage_name("cancelled.wav")
+    orphan.write_text("audio")
+    own = imports / "my notes.txt"
+    own.write_text("put here by hand")
+
+    reopened = DatabaseManager(tmp_path)
+    await reopened.init_archive()
+    await reopened.close_all()
+
+    done = kept.pop(TaskStatus.DONE)
+    assert not done.exists()
+    assert not orphan.exists()
+    assert set(imports.iterdir()) == {*kept.values(), own}

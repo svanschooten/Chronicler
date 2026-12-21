@@ -319,7 +319,7 @@ but nothing blocks it, so it can be taken at any time.
 
 - [x] [089-M15 Stopping the server fails the transcription it is running](089-M15_server_stop_fails_transcription.md) · medium · S
 
-- [ ] [090-M16 Imported transcript files are never deleted](090-M16_imports_folder_never_emptied.md) · medium · S · after 087
+- [x] [090-M16 Imported transcript files are never deleted](090-M16_imports_folder_never_emptied.md) · medium · S · after 087
 
 - [ ] [091-H6 Restoring a snapshot can lose a write that is still running](091-H6_restore_loses_running_write.md) · high · M
 

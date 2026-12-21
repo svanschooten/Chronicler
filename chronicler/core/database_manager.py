@@ -5,7 +5,7 @@ import re
 import shutil
 import sqlite3
 import time
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from datetime import datetime
 from functools import cache
@@ -22,8 +22,9 @@ from sqlalchemy.ext.asyncio import (
 )
 from sqlalchemy.pool import NullPool
 
-from chronicler.core.database import DBChronicle
-from chronicler.core.models import Snapshot
+from chronicler.core.database import DBChronicle, DBTask
+from chronicler.core.file_staging import is_staged_name
+from chronicler.core.models import Snapshot, TaskStatus
 from chronicler.core.workspace_lock import WorkspaceLock
 
 logger = logging.getLogger(__name__)
@@ -254,16 +255,19 @@ def check_linkable_project(path: Path) -> None:
 EXPORTS_DIR = "exports"
 
 
-def _clear_files(directory: Path) -> None:
-    """Removes the files directly in `directory`, if it exists. Ones in use are skipped."""
+def _clear_files(directory: Path, leftover: Callable[[str], bool] = lambda name: True) -> None:
+    """
+    Removes the files directly in `directory`, if it exists, whose name is `leftover`. Ones
+    in use are skipped.
+    """
     if not directory.is_dir():
         return
     for path in directory.iterdir():
-        if path.is_file():
+        if path.is_file() and leftover(path.name):
             try:
                 path.unlink()
             except OSError:
-                logger.warning(f"Could not remove leftover export {path}")
+                logger.warning(f"Could not remove leftover file {path}")
 
 
 class DatabaseManager:
@@ -304,10 +308,31 @@ class DatabaseManager:
             async with self._migration_lock:
                 async with self.archive_engine.begin() as conn:
                     await conn.run_sync(_run_alembic_upgrade, "archive")
+            await self._clear_imports()
         except Exception:
             await self.archive_engine.dispose()
             self._workspace_lock.release()
             raise
+
+    async def _clear_imports(self) -> None:
+        """
+        Removes staged files that no task needs any more: from an import that never got
+        queued, or whose task or chronicle was deleted. A task that is not DONE keeps its
+        file, since it can still run or be run again. A staged name is random, so looking
+        for it in the payloads' text is enough, also after the workspace was moved.
+        """
+        async with self.get_archive_session() as session:
+            payloads = await session.scalars(
+                select(DBTask.data).where(
+                    DBTask.status != TaskStatus.DONE, DBTask.data.is_not(None)
+                )
+            )
+            needed = "\n".join(data for data in payloads if data)
+        await asyncio.to_thread(
+            _clear_files,
+            self.workspace_path / "imports",
+            lambda name: is_staged_name(name) and name not in needed,
+        )
 
     def get_imports_path(self) -> Path:
         path = self.workspace_path / "imports"

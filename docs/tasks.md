@@ -46,21 +46,23 @@ that carries on.
 
 A handler commits its result to the chronicle's database, then updates the archive row, and
 only then does the worker write DONE. A failure or a crash in between runs the task again
-with its result already saved. Replacing work (an overwriting import, a clean, a
-transcription) can simply be repeated. An append import and a summary add to what is there,
-so they have to recognise their own result:
+with its result already saved. Replacing work (a clean, a transcription) can simply be
+repeated. An append import and a summary add to what is there, and any import deletes the
+file it read, so they have to recognise their own result:
 
 - `HandlerBase.result_id` is a `uuid5` of the task's id and its run number. A summary uses it
-  as its own id. An append import writes it to the `saved_results` table. Either way it
+  as its own id. An import writes it to the `saved_results` table. Either way it
   commits in the same transaction as the result, so both are there or neither is.
 - A task that finds its id in the project database skips to `reconcile`. A summary checks
-  before it calls the model.
+  before it calls the model, and an import before it opens its file.
 - An import does not look for its lines instead, because they can be gone before the retry:
   a clean can merge them into the line before, and a user can delete them. Restoring a
   snapshot from before the import takes the id away with the lines, so a retry adds them.
 
 *Run again* on a DONE task does ask for a second result. `TaskService.retry_task` raises the
-run number (`run` in the payload) for a DONE task only, which gives new ids. On a FAILED or
+run number (`run` in the payload) for a DONE task only, which gives new ids. The Tasks view
+does not offer it for a DONE import, whose file is gone (see
+[storage.md](storage.md#staged-files)). On a FAILED or
 CANCELLED task it stays the same, so whatever was already saved is still recognised.
 
 ## Listing and clearing finished tasks

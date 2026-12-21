@@ -73,10 +73,9 @@ class ImportCoordinator:
         Queues a transcript import task, creating the chronicle first if `chronicle_id`
         is None.
         """
-        original_name = os.path.basename(file_path)
-        staged_path = await self.stage_file(file_path)
-
         if chronicle_id is None:
+            original_name = os.path.basename(file_path)
+            staged_path = await self.stage_file(file_path)
             title = original_name.rsplit(".", 1)[0]
             chronicle = await self.chronicle_service.create_chronicle(title)
             await self._queue_import(chronicle.id, staged_path, options, append=False)
@@ -89,6 +88,8 @@ class ImportCoordinator:
                 return None
             append = choice == "append"
 
+        # After the question, so an answer of Cancel leaves no copy behind.
+        staged_path = await self.stage_file(file_path)
         await self._queue_import(chronicle_id, staged_path, options, append=append)
         return t("actions.append_queued" if append else "actions.import_queued")
 

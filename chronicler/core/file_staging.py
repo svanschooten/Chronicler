@@ -1,5 +1,6 @@
 """Staging files for import into a workspace's imports/ directory."""
 
+import re
 import shutil
 import uuid
 from abc import ABC, abstractmethod
@@ -15,6 +16,17 @@ def sanitize_stage_name(original_filename: str | None) -> str:
     raw_suffix = Path(original_filename).suffix if original_filename else ""
     safe_suffix = "".join(c for c in raw_suffix if c.isalnum() or c == ".")[:16]
     return f"{uuid.uuid4().hex}{safe_suffix}"
+
+
+_STAGED_NAME = re.compile(r"[0-9a-f]{32}(\.[^/\\]*)?")
+
+
+def is_staged_name(name: str) -> bool:
+    """
+    Whether `name` is one `sanitize_stage_name` gives. Only such a file in imports/ is
+    Chronicler's own copy, safe to delete; any other was put there by hand.
+    """
+    return _STAGED_NAME.fullmatch(name) is not None
 
 
 def confine_to_directory(file_path: str | Path, root: Path, description: str) -> Path:
