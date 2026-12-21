@@ -89,7 +89,8 @@ submission time, so an overlong or invalid pattern is refused before a task exis
 
 ## Authentication
 
-An `X-API-Key` header, compared with `secrets.compare_digest`. `RpcServer` generates a
+An `X-API-Key` header, compared with `secrets.compare_digest`. Both sides treat the key as
+UTF-8 bytes, so any character works and a wrong key always gets a 403. `RpcServer` generates a
 key if none is configured, so it is never accidentally unauthenticated.
 
 The key is never logged. At startup the server logs only its last four characters, which

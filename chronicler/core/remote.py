@@ -14,6 +14,14 @@ from chronicler.core.rpc import BINARY_RETURNS, FILE_RETURN, TempFile, exposed_m
 RPC_TIMEOUT = httpx.Timeout(10, read=600, write=600)
 
 
+def api_key_headers(api_key: str | None) -> dict[bytes, bytes]:
+    """
+    The header a server expects the key in, encoded as UTF-8: left to itself, httpx refuses
+    a value that is not ASCII.
+    """
+    return {b"X-API-Key": api_key.encode()} if api_key else {}
+
+
 def _raise_refusal(response: httpx.Response) -> None:
     """
     Raises the service's own exception when the server refused with one it explains, so
@@ -51,7 +59,7 @@ class RemoteServiceProxy:
         for name in exposed_methods(cls):
             setattr(self, name, self._make_remote_method(name, getattr(cls, name)))
 
-    async def _download(self, url: str, payload: dict, headers: dict) -> TempFile:
+    async def _download(self, url: str, payload: dict, headers: dict[bytes, bytes]) -> TempFile:
         """
         Streams the answer into a temporary file, which the caller owns. It goes to the
         system's temporary directory, readable only by its owner, since a thin client has no
@@ -93,9 +101,7 @@ class RemoteServiceProxy:
                     json_payload[k] = v
 
             url = f"{self._base_url}/{self._prefix}/{name}"
-            headers = {}
-            if self._api_key:
-                headers["X-API-Key"] = self._api_key
+            headers = api_key_headers(self._api_key)
 
             return_type = param_hints.get("return")
 

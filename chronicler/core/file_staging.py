@@ -7,7 +7,7 @@ from pathlib import Path
 
 import httpx
 
-from chronicler.core.remote import RPC_TIMEOUT
+from chronicler.core.remote import RPC_TIMEOUT, api_key_headers
 
 
 def sanitize_stage_name(original_filename: str | None) -> str:
@@ -82,7 +82,7 @@ class RemoteFileStager(FileStager):
         self._client = client
 
     async def stage(self, local_path: str) -> str:
-        headers = {"X-API-Key": self.api_key} if self.api_key else {}
+        headers = api_key_headers(self.api_key)
         client = self._client or httpx.AsyncClient(timeout=RPC_TIMEOUT)
         try:
             # The open is cheap, hence the noqa. httpx then reads the file on the event loop
