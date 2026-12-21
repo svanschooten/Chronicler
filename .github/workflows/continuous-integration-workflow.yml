@@ -119,7 +119,7 @@ jobs:
         run: |
           locks=scripts/runtime/locks/${{ runner.os == 'Windows' && 'windows' || 'linux' }}
           python -m pip install --upgrade pip
-          python -m pip install "pytest>=9.1.1,<10" pytest-asyncio "pytest-cov>=7.1.0,<8" "pypdf>=6,<7"
+          python -m pip install "pytest>=9.1.1,<10" pytest-asyncio "pytest-cov>=7.1.0,<8" "pypdf>=6,<8"
           python -m pip install --require-hashes --no-deps -r "$locks/base.lock" \
             $(for lock in "$locks"/component-*.lock; do printf -- '-r %s ' "$lock"; done)
           python -m pip install --no-deps -e .
