@@ -42,6 +42,16 @@ looks at WORKING rows. *Run again* works on it like on any finished task. Other 
 short, so cancelling one that is already running is refused instead of relabelling work
 that carries on.
 
+## Stopping the worker
+
+Closing the app or stopping the server cancels the worker, which puts its task back to
+PENDING without using an attempt. It also sets the task's `cancel_event`: cancelling a
+coroutine does not stop the thread it waits for, and the process cannot exit before that
+thread does. A transcription checks the event between segments, so it ends within one.
+Work that does not check it, such as a normalization or a model running inside the app, still
+runs to its end first, but its task is already back in the queue. How the server waits for all this
+is in [deployment-and-rpc.md](deployment-and-rpc.md#stopping-the-server).
+
 ## Running a task twice
 
 A handler commits its result to the chronicle's database, then updates the archive row, and
