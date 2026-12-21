@@ -46,13 +46,13 @@ class HandlerBase:
         return json.loads(task.data) if task.data else {}
 
     @classmethod
-    def result_id(cls, task: Task, part: int = 0) -> UUID:
+    def result_id(cls, task: Task) -> UUID:
         """
-        The id for part `part` of what this run of `task` saves. A task that is retried
-        after its result was committed finds that id already there, and does not save it a
-        second time. See docs/tasks.md.
+        The id for what this run of `task` saves. A task that is retried after its result
+        was committed finds that id already there, and does not save it a second time. See
+        docs/tasks.md.
         """
-        return uuid5(task.id, f"{cls.task_data(task).get(RUN_KEY, 0)}:{part}")
+        return uuid5(task.id, str(cls.task_data(task).get(RUN_KEY, 0)))
 
     @staticmethod
     def require_field(data: dict[str, Any], field: str, task_kind: str) -> Any:

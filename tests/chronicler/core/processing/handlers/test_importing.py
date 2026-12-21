@@ -11,7 +11,7 @@ import pytest
 
 from chronicler.core.database_manager import DatabaseManager
 from chronicler.core.models import Chronicle, Task, TaskType, TranscriptLine
-from chronicler.core.processing.handlers import ImportHandler
+from chronicler.core.processing.handlers import CleanHandler, ImportHandler
 from chronicler.core.processing.importers import DefaultImporter, RegexImporter
 from chronicler.core.sqlite import SQLiteChronicleRepository, SQLiteTranscriptRepository
 from tests.chronicler.core.processing.handlers.helpers import read_chronicle
@@ -601,6 +601,33 @@ async def test_a_retried_append_is_recognised_after_one_of_its_lines_was_deleted
         await handlers.handle_import(task, _noop_progress)
 
         assert await _texts(db_manager, task) == ["old", "there"]
+    finally:
+        await db_manager.close_all()
+
+
+@pytest.mark.asyncio
+async def test_a_retried_append_is_recognised_after_a_clean_merged_all_its_lines(tmp_path):
+    """The clean folds them into the line before, so none of them is left to find."""
+    db_manager = DatabaseManager(tmp_path)
+    await db_manager.init_archive()
+    try:
+        task = await _append_task(db_manager)
+        file = db_manager.get_imports_path() / "more.txt"
+        file.write_text("Alice: hello\nAlice: again\n")
+        handlers = ImportHandler(db_manager)
+        with (
+            patch.object(ImportHandler, "reconcile", side_effect=RuntimeError("locked")),
+            pytest.raises(RuntimeError, match="locked"),
+        ):
+            await handlers.handle_import(task, _noop_progress)
+        await CleanHandler(db_manager).handle_clean(
+            Task(type=TaskType.CLEAN, chronicle_id=task.chronicle_id), _noop_progress
+        )
+        assert await _texts(db_manager, task) == ["old hello again"]
+
+        await handlers.handle_import(task, _noop_progress)
+
+        assert await _texts(db_manager, task) == ["old hello again"]
     finally:
         await db_manager.close_all()
 

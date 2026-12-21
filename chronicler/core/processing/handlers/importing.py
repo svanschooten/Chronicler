@@ -35,9 +35,6 @@ class ImportHandler(HandlerBase):
         start_offset = await self._end_of_transcript(chronicle_id) if append else 0.0
         lines = await asyncio.to_thread(importer.parse, content, start_offset=start_offset)
         logger.info(f"Parsed {len(lines)} lines from {file_path}")
-        if append:
-            for index, line in enumerate(lines):
-                line.id = self.result_id(task, index)
 
         await update_progress(50)
 
@@ -49,15 +46,13 @@ class ImportHandler(HandlerBase):
 
         async with self.transaction(chronicle_id) as session:
             repo = SQLiteTranscriptRepository(session)
-            existing_lines = await repo.get_lines() if append else []
-            # Any of them, not all: lines can be edited or deleted before a retry.
-            if {line.id for line in existing_lines} & {line.id for line in lines}:
+            if append and not await repo.record_result(self.result_id(task)):
                 logger.info(f"Task {task.id} already added its lines; not adding them again")
             else:
                 if append:
                     # Lines added while this parsed move the end of the timeline; times are
                     # offsets from it, so they shift with it.
-                    end = max((line.end_time for line in existing_lines), default=0.0)
+                    end = max((line.end_time for line in await repo.get_lines()), default=0.0)
                     for line in lines:
                         line.start_time += end - start_offset
                         line.end_time += end - start_offset

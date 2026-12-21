@@ -50,12 +50,14 @@ with its result already saved. Replacing work (an overwriting import, a clean, a
 transcription) can simply be repeated. An append import and a summary add to what is there,
 so they have to recognise their own result:
 
-- The ids they save come from `HandlerBase.result_id`, a `uuid5` of the task's id, its run
-  number and the line's index. They commit in the same transaction as the result, so either
-  both are there or neither is.
-- A task that finds one of its ids in the project database skips to `reconcile`. A summary
-  checks before it calls the model. For an import any one line is enough, because lines can
-  be deleted before the retry.
+- `HandlerBase.result_id` is a `uuid5` of the task's id and its run number. A summary uses it
+  as its own id. An append import writes it to the `saved_results` table. Either way it
+  commits in the same transaction as the result, so both are there or neither is.
+- A task that finds its id in the project database skips to `reconcile`. A summary checks
+  before it calls the model.
+- An import does not look for its lines instead, because they can be gone before the retry:
+  a clean can merge them into the line before, and a user can delete them. Restoring a
+  snapshot from before the import takes the id away with the lines, so a retry adds them.
 
 *Run again* on a DONE task does ask for a second result. `TaskService.retry_task` raises the
 run number (`run` in the payload) for a DONE task only, which gives new ids. On a FAILED or
