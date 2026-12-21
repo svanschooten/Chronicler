@@ -380,6 +380,12 @@ under a random name, so the worker has a copy of its own to read. It does not st
 - `init_archive` removes what is left over when the workspace opens, before any worker
   starts: every staged file that no PENDING, WORKING, FAILED or CANCELLED task names.
 
+Copying a picked file, moving audio into `sources/` (a full copy when a linked chronicle is on
+another disk), writing an upload and deleting a chronicle's folder all run in a thread, so a
+large file does not freeze the window or the server's other clients. A thin client still
+reads the file it uploads on its own event loop, in small pieces. Moves into `sources/` run
+one at a time, so two files with the same name are both kept.
+
 Only files with a staged name (`is_staged_name`) are ever deleted. A file someone put in
 `imports/` by hand may be their only copy.
 
