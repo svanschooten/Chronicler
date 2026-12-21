@@ -76,6 +76,7 @@ Closing the app or stopping the server cancels the worker, which puts its task b
 PENDING without using an attempt. It also sets the task's `cancel_event`: cancelling a
 coroutine does not stop the thread it waits for, and the process cannot exit before that
 thread does. A transcription checks the event between segments, so it ends within one.
+A task cancelled just before the stop stays CANCELLED, and its source is marked failed.
 Work that does not check it, such as a normalization or a model running inside the app,
 still runs to its end first, but its task is already back in the queue. How the server
 waits for all this is in

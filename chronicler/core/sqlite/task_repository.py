@@ -98,6 +98,29 @@ class SQLiteTaskRepository:
         await self.session.commit()
         return result.rowcount == 1
 
+    async def return_to_queue(self, task_id: UUID) -> bool:
+        """
+        Puts a WORKING task back to PENDING without using an attempt. Returns whether it
+        did; a task cancelled meanwhile stays CANCELLED.
+        """
+        result = cast(
+            CursorResult,
+            await self.session.execute(
+                sa_update(DBTask)
+                .where(DBTask.id == str(task_id), DBTask.status == TaskStatus.WORKING)
+                .values(
+                    status=TaskStatus.PENDING,
+                    progress=0,
+                    error=None,
+                    claimed_by=None,
+                    claimed_at=None,
+                    not_before=None,
+                )
+            ),
+        )
+        await self.session.commit()
+        return result.rowcount == 1
+
     async def claim_next(self, worker_id: str) -> Task | None:
         """
         Claims one due PENDING task (PENDING -> WORKING, stamped with worker_id/claimed_at)
