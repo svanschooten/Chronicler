@@ -315,7 +315,7 @@ but nothing blocks it, so it can be taken at any time.
 
 - [ ] [087-H5 Retrying an append import or a summary saves its result twice](087-H5_retry_repeats_saved_work.md) · high · S
 
-- [ ] [088-D4 The version in the source is behind the release again](088-D4_version_drift_check.md) · medium · XS
+- [x] [088-D4 The version in the source is behind the release again](088-D4_version_drift_check.md) · medium · XS
 
 - [ ] [089-M15 Stopping the server fails the transcription it is running](089-M15_server_stop_fails_transcription.md) · medium · S
 
