@@ -13,14 +13,19 @@ permissions:
   contents: write
 
 jobs:
+  # The tag and `__version__` in the source must agree: the thin-client handshake needs an
+  # exact match, so a source checkout with an older number refuses a server built from the
+  # tag. Nothing is built unless this passes. See docs/packaging.md.
   version:
-    name: Resolve version from tag
+    name: Check the version against the tag
     runs-on: ubuntu-latest
-    outputs:
-      version: ${{ steps.resolve.outputs.version }}
     steps:
-      - name: Resolve version from tag
-        id: resolve
+      - name: Checkout repository
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.release.tag_name || inputs.tag }}
+
+      - name: Check the version against the tag
         env:
           RAW_TAG: ${{ github.event.release.tag_name || inputs.tag }}
         run: |
@@ -29,7 +34,10 @@ jobs:
             echo "::error::Tag '$RAW_TAG' is not a semver release (expected v1.2.3 or 1.2.3)"
             exit 1
           fi
-          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if ! grep -qxF "__version__ = \"$version\"" chronicler/__init__.py; then
+            echo "::error::Tag '$RAW_TAG' does not match $(grep '^__version__' chronicler/__init__.py). Set __version__ to \"$version\", commit, and tag again."
+            exit 1
+          fi
           echo "Releasing $version from tag $RAW_TAG"
 
   # Every CI gate, on the commit being released: CI only runs on master and pull requests,
@@ -65,14 +73,6 @@ jobs:
           # The tag, not the ref the run started on: a manual run is usually started
           # from master, and must still build what the tag points at.
           ref: ${{ github.event.release.tag_name || inputs.tag }}
-
-      - name: Stamp release version
-        shell: bash
-        env:
-          VERSION: ${{ needs.version.outputs.version }}
-        run: |
-          sed -i -E "s/^__version__ = \".*\"$/__version__ = \"${VERSION}\"/" chronicler/__init__.py
-          grep -qx "__version__ = \"${VERSION}\"" chronicler/__init__.py
 
       - name: Setup Python
         uses: actions/setup-python@v7
@@ -149,13 +149,6 @@ jobs:
           # The tag, not the ref the run started on: a manual run is usually started
           # from master, and must still build what the tag points at.
           ref: ${{ github.event.release.tag_name || inputs.tag }}
-
-      - name: Stamp release version
-        env:
-          VERSION: ${{ needs.version.outputs.version }}
-        run: |
-          sed -i -E "s/^__version__ = \".*\"$/__version__ = \"${VERSION}\"/" chronicler/__init__.py
-          grep -qx "__version__ = \"${VERSION}\"" chronicler/__init__.py
 
       - name: Setup Python
         uses: actions/setup-python@v7

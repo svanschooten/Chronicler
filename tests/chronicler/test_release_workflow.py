@@ -1,0 +1,58 @@
+"""The release workflow's check that the tag and the source name the same version."""
+
+import os
+import subprocess
+import sys
+
+import pytest
+import yaml
+
+from tests.paths import REPO_ROOT
+
+WORKFLOW = REPO_ROOT / ".github" / "workflows" / "release-workflow.yml"
+
+
+def _jobs() -> dict:
+    return yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))["jobs"]
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="the job runs in bash on Ubuntu")
+@pytest.mark.parametrize(
+    ("tag", "source", "error"),
+    [
+        ("v1.2.2", "1.2.2", None),
+        ("1.2.2", "1.2.2", None),
+        ("v1.2.2", "1.1.5", "tag again"),
+        # The dots are not wildcards.
+        ("v1.2.2", "1x2.2", "tag again"),
+        ("v2.0.0-rc1", "2.0.0-rc1", "not a semver release"),
+    ],
+)
+def test_a_tag_the_source_disagrees_with_is_refused(tmp_path, tag, source, error):
+    """Ticket 088: four releases went out while the source still said 1.1.5."""
+    (tmp_path / "chronicler").mkdir()
+    (tmp_path / "chronicler" / "__init__.py").write_text(
+        f'"""Doc."""\n\n__version__ = "{source}"\n'
+    )
+    [script] = [step["run"] for step in _jobs()["version"]["steps"] if "run" in step]
+
+    result = subprocess.run(
+        ["bash", "-e", "-c", script],
+        cwd=tmp_path,
+        env={**os.environ, "RAW_TAG": tag, "GITHUB_OUTPUT": str(tmp_path / "output")},
+        capture_output=True,
+        text=True,
+    )
+
+    assert (result.returncode == 0) is (error is None), result.stdout + result.stderr
+    if error:
+        assert "::error::" in result.stdout
+        assert error in result.stdout
+
+
+def test_the_check_reads_the_tagged_commit_and_comes_before_every_build():
+    jobs = _jobs()
+    [checkout] = [s for s in jobs["version"]["steps"] if "checkout" in s.get("uses", "")]
+    assert checkout["with"]["ref"] == "${{ github.event.release.tag_name || inputs.tag }}"
+    for job in ("pack", "runtime"):
+        assert "version" in jobs[job]["needs"]
