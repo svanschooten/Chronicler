@@ -10,12 +10,14 @@ against the code, re-baselined `TODO.md`, and set the order of the open waves be
 Tickets 082-086 replace the form-style transcript editor with click-to-edit lines, on top
 of 056's window of rows. Their design is in
 [docs/superpowers/specs/2026-11-13-inline-transcript-editor-design.md](../docs/superpowers/specs/2026-11-13-inline-transcript-editor-design.md).
+Tickets 087-098 came out of a review of the whole application at `fb6d974`, after v1.2.2,
+and their line numbers refer to that commit.
 
 ## How to use this list
 
-- **The waves are the recommended order.** Waves 1-11 are done, so only wave 12 is open.
-  Within an open wave, tickets are listed in the order to take them, which is not always
-  numeric.
+- **The waves are the recommended order.** Waves 1-11 are done. Waves 12 and 13 are
+  open, and wave 14 waits on a decision. Within an open wave, tickets are listed in the
+  order to take them, which is not always numeric.
 - Numbers 001-066 were assigned by importance, then dependencies. Later tickets got the
   next free number, so their numbers say nothing about their order: each sits in the wave
   where it belongs.
@@ -43,18 +45,21 @@ Merged tickets are left in for context.
 
 | Area | Order | Why |
 | ---- | ----- | --- |
-| Worker and task queue | 007 → 009 → 069 → 022 → 077 → 064 → 040 | Same files in `core/workers.py` and `task_repository.py` |
-| Task handlers | 010 → 011 → 035 → 032 → 064 → 040 | Same files in `core/processing/handlers/` |
+| Worker and task queue | 007 → 009 → 069 → 022 → 077 → 064 → 040 → 089 | Same files in `core/workers.py` and `task_repository.py` |
+| Task handlers | 010 → 011 → 035 → 032 → 064 → 040 → 087 → 090 | Same files in `core/processing/handlers/` |
 | Project migrations | 010 → 020 → 074 → 063 → 029 | Each adds an Alembic revision on the project chain (head `74deed8515be`). Rebase `down_revision` on whatever merged last. 074 settles the compatibility rule before the next revision |
 | Archive migrations | 022 → 029 | Same for the archive chain (head `400807e8a72f`) |
-| Chronicle service and repository | 072 → 032 → 076 → 075 → 029 → 066 | Same parts of `chronicle_service.py` and `chronicle_repository.py` |
+| Chronicle service and repository | 072 → 032 → 076 → 075 → 029 → 066 → 093 → 094 | Same parts of `chronicle_service.py` and `chronicle_repository.py` |
 | Archive view | 072 → 063 → 078 | Same parts of `desktop/views/archive/view.py` |
 | Dialogs and recording | 073 → 036 | Same code in `desktop/dialogs.py` and `views/transcript/recording.py` |
 | Desktop shell | 007 → 027 → 041 | Same parts of `desktop/app.py`. Schedule 041 alone, because it conflicts with most open desktop work |
 | Runtime locks | 016, 067, then 035 | Each regenerates `scripts/runtime/locks/`. Merge one, then regenerate on top of it |
 | CI workflow | 004 → 005 → 044 | Same file |
-| Release workflow | 081 → 059 | Same file |
-| Transcript editor | 056 → 086 → 036 → 041 → 082 → 084 → 085 | Same parts of `desktop/views/transcript/editor.py` and `desktop/widgets.py`. 082 builds on 056 (PR #92) |
+| Release workflow | 081 → 088 → 059 | Same file |
+| Database manager | 090 → 091 → 095 | Same parts of `core/database_manager.py`. 095 moves the code the others change |
+| RPC server | 090 → 092 → 093 → 097 | Same file, `core/rpc.py`: `/upload` and the key check |
+| Server start and stop | 089 → 097 | Same file, `server/main.py` |
+| Transcript editor | 056 → 086 → 036 → 041 → 082 → 084 → 085 → 098 | Same parts of `desktop/views/transcript/editor.py` and `desktop/widgets.py`. 082 builds on 056 (PR #92) |
 | Speaker matching | 040 → 043 → 083 | Same callers of `get_or_create_speaker` in the handlers and `TranscriptService` |
 
 ## Reading a ticket
@@ -302,7 +307,41 @@ nothing else, so it can be taken now.
 
 - [x] [085-F7 Correcting a run of lines needs the mouse for every line](085-F7_editor_keyboard_flow.md) · low · S · after 082
 
-### Wave 12: waiting on a decision
+### Wave 12: finish what a stop or a retry leaves half done
+
+Bugs, small enough for one patch release. 087 and 091 can damage a transcript.
+091 comes after four smaller tickets because it is the only M here and its window is short,
+but nothing blocks it, so it can be taken at any time.
+
+- [ ] [087-H5 Retrying an append import or a summary saves its result twice](087-H5_retry_repeats_saved_work.md) · high · S
+
+- [ ] [088-D4 The version in the source is behind the release again](088-D4_version_drift_check.md) · medium · XS
+
+- [ ] [089-M15 Stopping the server fails the transcription it is running](089-M15_server_stop_fails_transcription.md) · medium · S
+
+- [ ] [090-M16 Imported transcript files are never deleted](090-M16_imports_folder_never_emptied.md) · medium · S · after 087
+
+- [ ] [091-H6 Restoring a snapshot can lose a write that is still running](091-H6_restore_loses_running_write.md) · high · M
+
+- [ ] [092-L20 An API key with a non-ASCII character gives a 500](092-L20_non_ascii_api_key.md) · low · XS
+
+- [ ] [093-P7 Copying a large audio file freezes the app](093-P7_file_copies_block_event_loop.md) · low · S
+
+### Wave 13: simplify what has grown
+
+Internal only, apart from 096. These move code that wave 12 fixes, so they come after it.
+
+- [ ] [094-S17 Remove dead code and comments that describe removed code](094-S17_dead_code_and_stale_comments.md) · low · XS
+
+- [ ] [095-S18 Split DatabaseManager](095-S18_split_database_manager.md) · low · M · after 090, 091
+
+- [ ] [096-L21 The sources panel says there is no audio when the database is busy](096-L21_sources_panel_empty_when_busy.md) · low · S
+
+- [ ] [097-S19 List the services in one place](097-S19_one_service_list.md) · low · S
+
+- [ ] [098-S20 Split the transcript editor](098-S20_split_transcript_editor.md) · low · M
+
+### Wave 14: waiting on a decision
 
 Start only once one release of the runtime build has been used.
 
