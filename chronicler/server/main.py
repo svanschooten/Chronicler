@@ -66,25 +66,9 @@ def run_server(host: str = "0.0.0.0", port: int = 8000):
 
 def served_services() -> list[type]:
     """The service classes a server publishes. `RpcServer` serves only what it is given."""
-    from chronicler.core.services import (
-        ChronicleService,
-        ExportService,
-        SourceService,
-        SummaryService,
-        SystemService,
-        TaskService,
-        TranscriptService,
-    )
+    from chronicler.core.services.services import service_classes
 
-    return [
-        ChronicleService,
-        ExportService,
-        SourceService,
-        SummaryService,
-        SystemService,
-        TaskService,
-        TranscriptService,
-    ]
+    return list(service_classes().values())
 
 
 def build_rpc_server(db_manager: DatabaseManager, settings: Settings) -> RpcServer:

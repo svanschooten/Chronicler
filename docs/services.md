@@ -17,6 +17,12 @@ class Services:
     close: Callable[[], Awaitable[None]]
 ```
 
+These fields are the one list of services: `service_classes()` reads their annotations, and
+`Services.of`, `remote_services` and what a server publishes all follow it. So a new service
+is one field here and one line in `local_services`. What it publishes is still decided by its
+own `@service(expose=[...])`, and `test_the_published_surface_is_what_we_think_it_is` names
+every published service, so that test has to change with it.
+
 Each service has one topic:
 
 | Service | Route prefix | Holds |
@@ -37,7 +43,7 @@ Two functions make one, and nothing else wires services:
 | Function | Builds | `close` |
 | -------- | ------ | ------- |
 | `local_services(db_manager, settings, link_policy=None)` | The real services over a workspace, on one new archive session | Returns that session to the pool |
-| `remote_services(url, api_key, client)` | A `RemoteServiceProxy` in each field, over one shared `httpx.AsyncClient` | Does nothing: a proxy holds nothing open |
+| `remote_services(url, api_key, client)` | A `RemoteServiceProxy` in each field, made by `remote(cls, ...)`, over one shared `httpx.AsyncClient` | Does nothing: a proxy holds nothing open |
 
 Because a remote `Services` has the same fields, a view does not know which it has.
 

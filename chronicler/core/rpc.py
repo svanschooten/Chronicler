@@ -28,6 +28,11 @@ class TempFile(Path):
 FILE_RETURN = TempFile
 
 
+def route_prefix(service_cls: type) -> str:
+    """The first part of a service's routes: `ChronicleService` is served at `/chronicle/`."""
+    return service_cls.__name__.removesuffix("Service").lower()
+
+
 def refusals() -> dict[str, tuple[type[Exception], int]]:
     """
     The service errors whose message is meant for the user, by class name, with the status
@@ -191,13 +196,7 @@ class RpcServer:
     def _register_service(self, app: Any, service_cls: type):
         from fastapi import APIRouter
 
-        cls_name = service_cls.__name__
-        if cls_name.endswith("Service"):
-            prefix = "/" + cls_name[:-7].lower()
-        else:
-            prefix = "/" + cls_name.lower()
-
-        router = APIRouter(prefix=prefix)
+        router = APIRouter(prefix=f"/{route_prefix(service_cls)}")
 
         for name in exposed_methods(service_cls):
             self._add_route(router, service_cls, getattr(service_cls, name), name)

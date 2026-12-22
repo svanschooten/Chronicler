@@ -24,10 +24,12 @@ The desktop then infers thin client from its server URL instead of failing to st
 
 ## The generated API
 
-`RpcServer` is given the service classes to publish (`served_services()` in `server/main.py`), and turns
+`RpcServer` is given the service classes to publish (`served_services()` in `server/main.py`:
+all those in [`Services`](services.md)), and turns
 each method a `@service` class names in `expose=` into a `POST` route.
 `ChronicleService.list_chronicles` becomes `POST /chronicle/list_chronicles`; the
-`Service` suffix is stripped and the rest lowercased. Nothing else is published; see
+`Service` suffix is stripped and the rest lowercased (`route_prefix`, which the client uses
+too). Nothing else is published; see
 [Exposure is explicit](#exposure-is-explicit).
 
 Only coroutine functions can be exposed. That is why `SourceService.list_audio_sources`
@@ -71,7 +73,8 @@ so exposing it can never get that file deleted.
 
 ## Remote proxies
 
-`RemoteServiceProxy` mirrors a service class over HTTP. For each method in the class's
+`remote(cls, url, client, api_key)` gives a `RemoteServiceProxy`, which mirrors a service class
+over HTTP, typed as that class. For each method in the class's
 `expose=` list it installs a callable that serialises the arguments, posts them, and
 validates the response back into the declared return type.
 

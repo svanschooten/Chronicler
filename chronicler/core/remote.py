@@ -2,12 +2,19 @@ import inspect
 import os
 import tempfile
 from collections.abc import Callable
-from typing import get_type_hints
+from typing import cast, get_type_hints
 
 import httpx
 from pydantic import TypeAdapter
 
-from chronicler.core.rpc import BINARY_RETURNS, FILE_RETURN, TempFile, exposed_methods, refusals
+from chronicler.core.rpc import (
+    BINARY_RETURNS,
+    FILE_RETURN,
+    TempFile,
+    exposed_methods,
+    refusals,
+    route_prefix,
+)
 
 # The server builds a zip or PDF before sending its first byte, so reads and writes need
 # minutes, not httpx's 5-second default.
@@ -49,12 +56,7 @@ class RemoteServiceProxy:
         self._base_url = base_url
         self._client = client or httpx.AsyncClient(timeout=RPC_TIMEOUT)
         self._api_key = api_key
-
-        service_name = cls.__name__
-        if service_name.endswith("Service"):
-            self._prefix = service_name[:-7].lower()
-        else:
-            self._prefix = service_name.lower()
+        self._prefix = route_prefix(cls)
 
         for name in exposed_methods(cls):
             setattr(self, name, self._make_remote_method(name, getattr(cls, name)))
@@ -123,3 +125,16 @@ class RemoteServiceProxy:
             return data
 
         return remote_method
+
+
+def remote[T](
+    cls: type[T],
+    base_url: str,
+    client: httpx.AsyncClient | None = None,
+    api_key: str | None = None,
+) -> T:
+    """
+    A proxy for `cls`, typed as `cls`, which it mirrors for the methods in its `expose=` list.
+    The one place that says so to the type checker.
+    """
+    return cast(T, RemoteServiceProxy(base_url, cls, client, api_key))
