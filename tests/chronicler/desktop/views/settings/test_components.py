@@ -105,7 +105,8 @@ async def _click(listed, monkeypatch, choice: int | None):
     page = MagicMock(spec=ft.Page)
     monkeypatch.setattr(ComponentList, "page", page)
     (button,) = _buttons(listed)
-    task = asyncio.ensure_future(button.on_click(MagicMock(control=button)))
+    assert button.on_click == listed._install_clicked
+    task = asyncio.ensure_future(listed._install_clicked(MagicMock(control=button)))
     if choice is None:
         await asyncio.wait_for(task, 1)
         page.show_dialog.assert_not_called()
