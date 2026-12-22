@@ -288,7 +288,7 @@ async def test_a_finished_task_shows_in_the_open_transcript_view(desktop_app):
     services = desktop_app.runtime.new_services()
     stored = await services.chronicles.get_chronicle(chronicle.id)
     stored.duration = "1h 0m"
-    await services.chronicles.update_chronicle(stored)
+    await services.chronicles.repository.update(stored)
     await services.close()
 
     await desktop_app._on_task_completed(_completed(chronicle.id))
@@ -353,7 +353,7 @@ async def test_update_view_transcript_refetches_chronicle(desktop_app):
 
     chronicle_service = desktop_app._view_services.chronicles
     chronicle.duration = "1h 0m"
-    await chronicle_service.update_chronicle(chronicle)
+    await chronicle_service.repository.update(chronicle)
 
     await desktop_app.update_view()
 
@@ -454,7 +454,7 @@ async def test_on_llm_change_asks_again(tmp_path):
 
     system.list_models.assert_awaited_once_with()
     assert check.models == ["qwen3"]
-    assert check.reachable
+    assert check.error is None
 
 
 @pytest.mark.asyncio
@@ -496,7 +496,6 @@ async def test_refresh_models_reports_an_unreachable_provider_to_the_caller(tmp_
 
     check = await app.refresh_models()
 
-    assert check.reachable is False
     assert "connection refused" in (check.error or "")
 
 

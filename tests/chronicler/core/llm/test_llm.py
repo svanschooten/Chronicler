@@ -241,7 +241,7 @@ class TestDiscoverModels:
         check = await discover_models(LlmSettings())
 
         assert check.models == []
-        assert check.reachable
+        assert check.error is None
 
     @pytest.mark.asyncio
     async def test_it_asks_the_provider_every_time(self, monkeypatch):
@@ -272,7 +272,6 @@ class TestDiscoverModels:
 
         assert check.models == ["qwen3"]
         assert "refused" in check.error
-        assert not check.reachable
 
 
 class TestChunking:

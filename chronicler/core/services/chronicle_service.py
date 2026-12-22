@@ -197,19 +197,6 @@ class ChronicleService:
         await self.db_manager.restore_project(chronicle_id, snapshot_name)
         return await self.hydrate_from_project(chronicle_id)
 
-    async def update_chronicle(self, chronicle: Chronicle) -> Chronicle:
-        """
-        Saves a whole chronicle, for code in this process: it is not exposed over RPC, since
-        it writes `status` and `speakers_count` too and so overwrites whatever a task set
-        since the caller read its copy. `project_path` is kept: where its database lives is
-        set when it is created or linked, and changing it here would move a chronicle past
-        `LinkPolicy` and leave `DatabaseManager`'s cached location stale.
-        """
-        stored = await self.repository.get_by_id(chronicle.id)
-        if stored is not None:
-            chronicle = chronicle.model_copy(update={"project_path": stored.project_path})
-        return await self.repository.update(chronicle)
-
     async def delete_chronicle(self, chronicle_id: UUID) -> None:
         """
         Removes a chronicle, and the files behind it unless they are only linked.
@@ -244,7 +231,7 @@ class ChronicleService:
         Moves a staged file (see file_staging.py - staged under a throwaway UUID name,
         not the original one) into the chronicle's durable sources/ directory under its
         *original* name, so a later "which track is this?" listing (see
-        TranscriptService.list_audio_sources) is actually readable.
+        SourceService.list_audio_sources) is actually readable.
 
         Refuses a file that is not audio with ``UnsupportedAudioError``: it would sit in
         sources/ and never be listed. See docs/audio-sources.md.

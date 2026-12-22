@@ -1,4 +1,4 @@
-"""The four services, built together for one unit of work, in either deployment mode."""
+"""The services, built together for one unit of work, in either deployment mode."""
 
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass

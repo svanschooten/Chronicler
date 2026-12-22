@@ -331,7 +331,7 @@ but nothing blocks it, so it can be taken at any time.
 
 Internal only, apart from 096. These move code that wave 12 fixes, so they come after it.
 
-- [ ] [094-S17 Remove dead code and comments that describe removed code](094-S17_dead_code_and_stale_comments.md) · low · XS
+- [x] [094-S17 Remove dead code and comments that describe removed code](094-S17_dead_code_and_stale_comments.md) · low · XS
 
 - [ ] [095-S18 Split DatabaseManager](095-S18_split_database_manager.md) · low · M · after 090, 091
 

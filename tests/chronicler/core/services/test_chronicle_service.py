@@ -175,22 +175,6 @@ def _repo_holding(chronicle: Chronicle):
     return repo
 
 
-@pytest.mark.asyncio
-async def test_an_update_cannot_move_a_chronicle(tmp_path):
-    """Ticket 076: where a chronicle's database lives is set when it is created or linked."""
-    chronicle = Chronicle(title="Linked", project_path=str(tmp_path / "old" / "project.db"))
-    repo = _repo_holding(chronicle)
-    service = ChronicleService(repo, _db_manager(tmp_path), _transcripts())
-
-    moved = chronicle.model_copy(
-        update={"title": "Renamed", "project_path": str(tmp_path / "new" / "project.db")}
-    )
-    updated = await service.update_chronicle(moved)
-
-    assert updated.title == "Renamed"
-    assert updated.project_path == chronicle.project_path
-
-
 class TestLinkPolicy:
     """Ticket 076: a server confines the project paths its remote callers can name."""
 
@@ -494,15 +478,6 @@ class TestEditChronicle:
             await ChronicleService(repo, _db_manager(tmp_path), _transcripts()).edit_chronicle(
                 uuid4(), title="x"
             )
-
-
-def test_the_whole_object_update_is_not_a_remote_method():
-    from chronicler.core.rpc import exposed_methods
-
-    exposed = exposed_methods(ChronicleService)
-
-    assert "edit_chronicle" in exposed
-    assert "update_chronicle" not in exposed
 
 
 @pytest.fixture

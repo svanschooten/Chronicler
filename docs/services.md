@@ -43,7 +43,7 @@ Because a remote `Services` has the same fields, a view does not know which it h
 
 An earlier version resolved these through a reflection-based container that read
 constructor type hints. A `T | None` parameter swallowed a real constructor error, and it
-needed `is_registered` and `cached` to work around its own behaviour. Building the four
+needed `is_registered` and `cached` to work around its own behaviour. Building the
 services by hand is about 20 lines and a wrong argument is a type error.
 
 ## One unit of work, one session
