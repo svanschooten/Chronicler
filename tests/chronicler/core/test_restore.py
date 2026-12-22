@@ -3,6 +3,7 @@
 import asyncio
 import json
 import time
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 from uuid import uuid4
@@ -116,6 +117,66 @@ async def test_a_restore_can_itself_be_undone_and_repeated(workspace):
     assert await _texts(db_manager, chronicle_id) == ["Replacement"]
     await SnapshotStore(db_manager).restore_project(chronicle_id, overwritten.name)
     assert await _texts(db_manager, chronicle_id) == ["Original"]
+
+
+async def _three_restores(db_manager, handlers, chronicle_id):
+    """The texts One, Two and Three, each kept in a snapshot from before a restore."""
+    store = SnapshotStore(db_manager)
+    await _import(handlers, db_manager, chronicle_id, "Alice: One\n")
+    base = await store.snapshot_before(chronicle_id, "clean")
+    for text in ("One", "Two", "Three"):
+        await _import(handlers, db_manager, chronicle_id, f"Alice: {text}\n")
+        await store.restore_project(chronicle_id, base.name)
+    return [s for s in await store.list_snapshots(chronicle_id) if s.kind == "restore"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("position, text", [(0, "Three"), (1, "Two"), (2, "One")])
+async def test_every_snapshot_of_a_restore_can_be_restored_twice(workspace, position, text):
+    """The restore's own snapshot is one more of that kind, so pruning took the middle one."""
+    db_manager, handlers, chronicle_id = workspace
+    chosen = (await _three_restores(db_manager, handlers, chronicle_id))[position]
+    store = SnapshotStore(db_manager)
+
+    for _ in range(2):
+        await _import(handlers, db_manager, chronicle_id, "Alice: Something else\n")
+        await store.restore_project(chronicle_id, chosen.name)
+        assert await _texts(db_manager, chronicle_id) == [text]
+
+
+@pytest.mark.asyncio
+async def test_a_restore_that_fails_costs_no_snapshot(workspace):
+    db_manager, handlers, chronicle_id = workspace
+    before = await _three_restores(db_manager, handlers, chronicle_id)
+    store = SnapshotStore(db_manager)
+
+    with (
+        patch("chronicler.core.snapshots._swap_in", side_effect=PermissionError("in use")),
+        pytest.raises(PermissionError),
+    ):
+        await store.restore_project(chronicle_id, before[1].name)
+
+    left = {s.name for s in await store.list_snapshots(chronicle_id)}
+    assert {s.name for s in before} <= left
+
+
+@pytest.mark.asyncio
+async def test_an_old_snapshot_that_cannot_be_removed_does_not_fail_the_restore(workspace):
+    """By then the file is replaced, so an error would say it was not."""
+    db_manager, handlers, chronicle_id = workspace
+    newest, *_ = await _three_restores(db_manager, handlers, chronicle_id)
+
+    unlink = Path.unlink
+
+    def in_use(path, **options):
+        if path.name.startswith("before-restore-"):
+            raise PermissionError("in use")
+        unlink(path, **options)
+
+    with patch("pathlib.Path.unlink", in_use):
+        await SnapshotStore(db_manager).restore_project(chronicle_id, newest.name)
+
+    assert await _texts(db_manager, chronicle_id) == ["Three"]
 
 
 @pytest.mark.asyncio

@@ -33,6 +33,8 @@ holds the problem and its evidence.
   removed or count four services (094).
 * `DatabaseManager` keeps engines, sessions, transactions and paths. Migrations and file
   checks moved to `core/schema.py`, snapshots and restore to `core/snapshots.py` (095).
+* Restoring a "before restore" snapshot no longer fails and deletes that snapshot when there
+  are three of them, and a restore that fails costs none.
 * The sources panel lists every track on disk while the database is busy, with a new one
   marked as not registered yet, and shows a failed load as an error instead of "No audio
   sources yet" (096).

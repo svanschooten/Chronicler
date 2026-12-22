@@ -248,7 +248,7 @@ snapshot fails the task so nothing is rewritten without a way back.
 
 `ChronicleService.list_snapshots` and `restore_snapshot` (both exposed over RPC) back the
 *Restore previous version* action, which offers the newest five. `SnapshotStore.restore_project`,
-which does steps 2 to 5 inside `DatabaseManager.replacing_project`:
+which does steps 2 to 6 inside `DatabaseManager.replacing_project`:
 
 1. accepts only a file name matching this chronicle's own `before-<kind>-<id>-<stamp>.db` in
    its snapshots folder, so no path and no other chronicle's copy gets through, and refuses
@@ -263,8 +263,10 @@ which does steps 2 to 5 inside `DatabaseManager.replacing_project`:
 4. closes the engine and saves the current state as a `restore` snapshot;
 5. copies the snapshot beside the live file, rebuilds its search index (the index is keyed on
    an implicit rowid that SQLite may renumber, and a stale one finds the wrong lines, see
-   [search.md](search.md)), and renames it over the live file with `os.replace`. The snapshot
-   stays, so a restore can be repeated.
+   [search.md](search.md)), and renames it over the live file with `os.replace`;
+6. prunes the `restore` snapshots, sparing the one just restored, so a restore can be
+   repeated. Step 4 adds one of the same kind, so pruning before the swap deleted the
+   snapshot that was about to be restored, and one that failed cost a snapshot.
 
 Then `restore_snapshot` reads the speaker count, duration and status back from the restored
 file. A session that only reads is not waited for: on Linux it finishes on the old file.
