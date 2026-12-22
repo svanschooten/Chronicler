@@ -359,7 +359,7 @@ Found while checking 098 in a real client.
 
 101 is a fix for what 1.2.4 installs and can be released on its own, as 1.2.5.
 
-- [ ] [101-H8 The release installs a withdrawn audio library](101-H8_withdrawn_av_in_locks.md) · high · S
+- [x] [101-H8 The release installs a withdrawn audio library](101-H8_withdrawn_av_in_locks.md) · high · S
 
 - [x] [102-S21 Move the component sets into the app](102-S21_component_sets_in_the_app.md) · low · M
 
