@@ -146,11 +146,20 @@ class SnapshotStore:
         return destination
 
     @staticmethod
-    def _prune_snapshots(directory: Path, prefix: str) -> None:
+    def _prune_snapshots(directory: Path, prefix: str, spare: Path | None = None) -> None:
+        """
+        Keeps `SNAPSHOTS_KEPT` of one kind, and `spare` on top of that. One that cannot be
+        removed is logged and left for the next time: the copy itself was made.
+        """
         snapshots = sorted(directory.glob(f"{prefix}*.db"))
         oldest, rest = snapshots[:1], snapshots[1:]
         for old in rest[: max(len(rest) - (SNAPSHOTS_KEPT - len(oldest)), 0)]:
-            old.unlink()
+            if old == spare:
+                continue
+            try:
+                old.unlink()
+            except OSError as error:
+                logger.warning(f"Could not remove the old snapshot {old}: {error}")
 
     async def list_snapshots(self, chronicle_id: UUID | str) -> list[Snapshot]:
         """This chronicle's snapshots, newest first. Reads only: no folder is created."""
@@ -178,13 +187,14 @@ class SnapshotStore:
         """
         Replaces the chronicle's database with one of its snapshots.
 
-        The state being replaced is snapshotted first (kind `restore`), so a restore can be
-        undone like anything else. A write that is still running is waited for, and so is in
-        that snapshot; see `DatabaseManager.replacing_project`. The restored file is indexed
-        before anything can open it. Raises LookupError for a name that is not one of
-        this chronicle's snapshots, and LinkRefusedError for one a newer Chronicler wrote.
-        Whatever still has a session open on the file can make the swap fail on Windows,
-        after a few retries.
+        The state being replaced is snapshotted first (kind `restore`), so a restore can be undone
+        like anything else. Older ones are pruned only once the file is replaced, and never the one
+        being restored, so it can be restored again. A write that is still running is waited for,
+        and so is in that snapshot; see `DatabaseManager.replacing_project`. The restored file is
+        indexed before anything can open it. Raises LookupError for a name that is not one of this
+        chronicle's snapshots, and LinkRefusedError for one a newer Chronicler wrote. Whatever
+        still has a session open on the file can make the swap fail on Windows, after a few
+        retries.
         """
         key = str(chronicle_id)
         path = await self.db_manager.project_path_for(key, must_exist=True)
@@ -200,10 +210,11 @@ class SnapshotStore:
         await asyncio.to_thread(check_linkable_project, snapshot)
 
         async with self.db_manager.replacing_project(key):
+            prefix = f"before-restore-{key}-"
             if live.is_file():
-                prefix = f"before-restore-{key}-"
                 safety = directory / f"{prefix}{datetime.now().strftime(SNAPSHOT_STAMP)}.db"
                 await asyncio.to_thread(_vacuum_into, live, safety)
-                self._prune_snapshots(directory, prefix)
             await asyncio.to_thread(_swap_in, snapshot, live)
+            # Not before the swap: the snapshot being restored could be the one to go.
+            self._prune_snapshots(directory, prefix, spare=snapshot)
         logger.info(f"Restored chronicle {key} from {snapshot_name}")
