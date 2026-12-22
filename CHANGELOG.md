@@ -31,8 +31,9 @@ holds the problem and its evidence.
 
 * Transcription and normalization install `av` 18.1.1. The version before it was withdrawn
   because it could corrupt memory, and so crash the app, on audio with an unusual channel
-  layout. `certifi`, `filelock`, `msgpack`, `oauthlib` and `pillow` move to versions without
-  known advisories (101). A component that is already installed keeps the old `av` until
+  layout. `certifi`, `filelock`, `msgpack` and `oauthlib` move to versions without known
+  advisories. `pillow` moves to 13.0.0, which fixes the ones it had. One was published since
+  that has no fix yet, in `ImageMath`, which Chronicler does not use (101). A component that is already installed keeps the old `av` until
   `components install` is run again for it.
 
 ## Wave 14, one release format (2026-12-22)
