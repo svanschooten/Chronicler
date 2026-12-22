@@ -45,6 +45,5 @@ needs more lines.
 
 ## Packaging
 
-The fonts live inside the `chronicler` package, so the wheel and the embedded-runtime
-build carry them automatically. The PyInstaller build does not collect data files on its
-own, so `Chronicler.spec` and `scripts/pack.sh` list the `fonts/` directory explicitly.
+The fonts live inside the `chronicler` package, so the wheel and the release build carry
+them automatically.

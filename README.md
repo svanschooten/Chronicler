@@ -331,14 +331,18 @@ More detailed documentation is available in:
 | Tests      | pytest, pytest-asyncio, pytest-cov |
 | CI/CD      | GitHub Actions                |
 
-The release workflow publishes two standalone builds for Linux and Windows:
+The release workflow publishes a standalone build for Linux (`Chronicler`) and Windows
+(`Chronicler.exe`, and `Chronicler-cli.exe` for the terminal). Transcription,
+normalization, recording and the server are components, installed once from a terminal:
 
-* a PyInstaller build from [`Chronicler.spec`](Chronicler.spec), with every extra but
-  `llm` bundled. See [docs/packaging.md](docs/packaging.md) for how to build one locally,
-  how to cut a release, and what the spec's settings are there for.
-* an embedded-runtime build (`Chronicler-modular`), a small launcher that downloads
-  transcription, normalization, recording and the server as components when they are
-  first needed. See [docs/runtime-build.md](docs/runtime-build.md).
+```bash
+./Chronicler components install transcription normalization recording server
+```
+
+On Windows use `Chronicler-cli.exe` instead of `./Chronicler`. Name every component you
+use: the command replaces the set that was active. See
+[docs/runtime-build.md](docs/runtime-build.md), also for building one locally and for
+cutting a release.
 
 The release number lives in `chronicler/__init__.py` and nowhere else — Hatchling reads it
 from there, so a version bump is that one line.

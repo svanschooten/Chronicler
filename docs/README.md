@@ -32,8 +32,7 @@ below and leave the code clean.
 | [i18n.md](i18n.md) | Message maps, `t()`, and the tests that keep translations honest |
 | [security.md](security.md) | Path confinement, filename sanitisation, regex safety, API-key auth, upload limits |
 | [desktop.md](desktop.md) | Flet views, theming, dialog patterns, chronicle actions, the transcribe dialog |
-| [packaging.md](packaging.md) | PyInstaller spec, why the build is windowed, the two setup wizards, hidden imports |
-| [runtime-build.md](runtime-build.md) | The embedded-runtime (PyApp) build, hash-pinned locks, downloadable components |
+| [runtime-build.md](runtime-build.md) | The release build (PyApp), hash-pinned locks, downloadable components, and how to release |
 | [testing.md](testing.md) | Test layout, shared fixtures, how views are tested, rendered UI tests |
 | [troubleshooting.md](troubleshooting.md) | File dialogs, the session bus on WSL, and migration recovery |
 | [superpowers/specs/](superpowers/specs/) | Agreed designs for work not yet built, each linked from its tickets |

@@ -141,29 +141,21 @@ def missing_message(name: str, error: BaseException | None = None) -> str:
             f"({extra.apt_hint})."
         )
 
-    if is_frozen():
-        # Naming a pip command here would be a lie: there is no environment to install
-        # into. A release bundles the extras, so this only happens on a build that left
-        # one out deliberately.
-        return f"{extra.purpose} is not included in this build of Chronicler."
-
     if is_embedded_runtime():
         if not is_component(name):
             return f"{extra.purpose} is not included in this build of Chronicler."
+        # The names the release workflow gives the files. The Windows desktop executable
+        # has no console, so there the command needs the other one.
+        program = "Chronicler-cli.exe" if sys.platform == "win32" else "./Chronicler"
         return (
-            f"{extra.purpose} is a downloadable component. Install it by running the "
-            f"Chronicler executable with: components install {extra.name}"
+            f"{extra.purpose} is a downloadable component. Install it from a terminal "
+            f"with: {program} components install {extra.name}"
         )
 
     message = f"{extra.purpose} requires the '{extra.name}' extra ({extra.pip_extra})."
     if extra.system_packages:
         message += f" On Linux it also needs {', '.join(extra.system_packages)} ({extra.apt_hint})."
     return message
-
-
-def is_frozen() -> bool:
-    """Whether this is a PyInstaller build rather than a Python installation."""
-    return bool(getattr(sys, "frozen", False))
 
 
 def is_embedded_runtime() -> bool:
@@ -183,16 +175,10 @@ def can_install() -> bool:
     """
     Whether this interpreter's environment can be written to by pip.
 
-    Never in a packaged build. There is no pip in the bundle, `sys.prefix` and
-    `sys.base_prefix` are both the extraction directory, and `sys.executable` is
-    Chronicler itself - so `sys.executable -m pip install` would relaunch the app with
-    nonsense arguments rather than install anything. A release ships the extras instead;
-    see docs/optional-extras.md.
-
-    Not through pip in the embedded runtime either: an unpinned package installed into it
+    Not in the embedded runtime: pip works there, but an unpinned package installed into it
     is gone after the next update. Components install from the locks it ships instead.
     """
-    if is_frozen() or is_embedded_runtime():
+    if is_embedded_runtime():
         return False
     if sys.prefix != sys.base_prefix:
         return True

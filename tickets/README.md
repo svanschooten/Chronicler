@@ -15,9 +15,8 @@ and their line numbers refer to that commit.
 
 ## How to use this list
 
-- **The waves are the recommended order.** Waves 1-11 are done. Waves 12 and 13 are
-  open, and wave 14 waits on a decision. Within an open wave, tickets are listed in the
-  order to take them, which is not always numeric.
+- **The waves are the recommended order.** All of them are done. Within a wave,
+  tickets are listed in the order to take them, which is not always numeric.
 - Numbers 001-066 were assigned by importance, then dependencies. Later tickets got the
   next free number, so their numbers say nothing about their order: each sits in the wave
   where it belongs.
@@ -347,8 +346,6 @@ Found while checking 098 in a real client.
 
 - [x] [099-M17 Esc and Alt+arrows do nothing in the transcript editor](099-M17_editor_keys_not_sent.md) · medium · XS
 
-### Wave 14: waiting on a decision
+### Wave 14: one release format
 
-Start only once one release of the runtime build has been used.
-
-- [ ] [059-S15 Retire the PyInstaller build](059-S15_retire_pyinstaller.md) · medium · S · after 016
+- [x] [059-S15 Retire the PyInstaller build](059-S15_retire_pyinstaller.md) · medium · S · after 016

@@ -21,7 +21,6 @@ from chronicler.i18n import t
 
 logger = logging.getLogger(__name__)
 
-BUNDLED_CLIENT_DIR = Path("flet_desktop") / "app" / "flet"
 EMBEDDED_CLIENT_DIR = Path("share") / "flet-client"
 
 
@@ -34,11 +33,10 @@ def run_desktop():
 def use_bundled_flet_client() -> None:
     """
     Points Flet at the client a packaged build ships, so a packaged launch never reaches
-    for the copy in `~/.flet`. See docs/packaging.md.
+    for the copy in `~/.flet`. See docs/runtime-build.md.
 
-    That is the client PyInstaller bundled into the executable, or the one inside the
-    embedded runtime. An explicit FLET_VIEW_PATH is left alone so a developer can still
-    aim the app at a locally built client.
+    An explicit FLET_VIEW_PATH is left alone so a developer can still aim the app at a
+    locally built client.
     """
     if os.environ.get("FLET_VIEW_PATH"):
         return
@@ -52,14 +50,6 @@ def use_bundled_flet_client() -> None:
 
 
 def packaged_flet_client() -> Path | None:
-    bundle = getattr(sys, "_MEIPASS", None)
-    if bundle is not None:
-        client = Path(bundle) / BUNDLED_CLIENT_DIR
-        if client.is_dir():
-            return client
-        logger.warning(f"No Flet client bundled at {client}; falling back to the cache")
-        return None
-
     embedded = Path(sys.prefix) / EMBEDDED_CLIENT_DIR
     return embedded if embedded.is_dir() else None
 

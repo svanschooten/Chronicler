@@ -27,6 +27,14 @@ holds the problem and its evidence.
 | Audit 1-4 | The code audit's first four waves: tickets 001-028, 067 and 068, see below | 2026-11-10 |
 | Audit 5-11 | Quick fixes, safety and search, progress and restore, then a transcript editor that reads like the transcript: see below | 2026-11-17 |
 
+## Wave 14, one release format (2026-12-22)
+
+* A release holds only the embedded-runtime build, now named `Chronicler` and
+  `Chronicler.exe`, with `Chronicler-cli.exe` for the terminal on Windows. The PyInstaller
+  build with everything inside is gone: transcription, normalization, recording and the
+  server are installed once, with `components install` (059).
+* The test reports of the CI run are no longer attached to a release.
+
 ## Wave 13, simplify (2026-12-22)
 
 * Code that only tests used is gone, and comments no longer describe a container that was
