@@ -120,7 +120,18 @@ def is_available(name: str) -> bool:
 
 
 def import_error(name: str) -> Exception | None:
-    """What importing `name`'s modules raises right now, or None when they all import."""
+    """
+    What importing `name`'s modules raises right now, or None when they all import.
+
+    In a release a component also has to be one the user installed: transcription brings
+    everything normalization imports, and they are separate components.
+    """
+    if is_component(name):
+        # Here, because that module needs this one.
+        from chronicler.core import components
+
+        if name not in components.installed():
+            return ImportError(f"The {name} component is not installed")
     try:
         for module in get_extra(name).modules:
             importlib.import_module(module)
@@ -241,7 +252,7 @@ def install(name: str) -> InstallResult:
     except (OSError, subprocess.SubprocessError) as error:
         return InstallResult(ok=False, output=str(error))
 
-    output = _tail(completed.stdout, completed.stderr)
+    output = tail(completed.stdout, completed.stderr)
     if completed.returncode != 0:
         logger.warning(f"Installing {extra.name} failed: {output}")
         return InstallResult(ok=False, output=output)
@@ -254,7 +265,7 @@ def install(name: str) -> InstallResult:
     return InstallResult(ok=True, output=output)
 
 
-def _tail(stdout: str | None, stderr: str | None, lines: int = 8) -> str:
+def tail(stdout: str | None, stderr: str | None = None, lines: int = 8) -> str:
     """The last few lines of pip's own output, which is where its reason lives."""
     combined = "\n".join(part.strip() for part in (stdout, stderr) if part and part.strip())
     return "\n".join(combined.splitlines()[-lines:])

@@ -8,7 +8,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from chronicler.core import extras
+from chronicler.core import components, extras
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
@@ -272,11 +272,30 @@ class TestEmbeddedRuntime:
             (RuntimeError("no sound server"), "no sound server"),
         ],
     )
-    def test_the_unavailable_message_follows_what_went_wrong(self, runtime, error, expected):
+    def test_the_unavailable_message_follows_what_went_wrong(
+        self, runtime, monkeypatch, error, expected
+    ):
         (runtime / "component-recording.lock").write_text("sounddevice==0.5.6\n")
+        monkeypatch.setattr(components, "installed", lambda: ["recording"])
 
         with patch.object(extras.importlib, "import_module", side_effect=error):
             assert expected in extras.unavailable_message("recording")
+
+    def test_a_component_is_only_available_when_it_was_installed(self, runtime, monkeypatch):
+        """Ticket 102: transcription brings normalization's modules, but is another component."""
+        (runtime / "component-normalization.lock").write_text("av==18.1.1\n")
+        monkeypatch.setattr(extras.importlib, "import_module", lambda module: None)
+        monkeypatch.setattr(components, "installed", lambda: ["transcription"])
+
+        assert extras.is_available("transcription") is True
+        assert extras.is_available("normalization") is False
+        assert "components install normalization" in extras.unavailable_message("normalization")
+
+    def test_outside_a_release_the_imports_decide(self, monkeypatch):
+        monkeypatch.setattr(extras.importlib, "import_module", lambda module: None)
+        monkeypatch.setattr(components, "installed", lambda: [])
+
+        assert extras.is_available("normalization") is True
 
     def test_an_extra_without_a_lock_is_not_in_this_build(self, runtime):
         message = extras.missing_message("llm")

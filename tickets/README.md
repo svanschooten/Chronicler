@@ -361,7 +361,7 @@ Found while checking 098 in a real client.
 
 - [ ] [101-H8 The release installs a withdrawn audio library](101-H8_withdrawn_av_in_locks.md) · high · S
 
-- [ ] [102-S21 Move the component sets into the app](102-S21_component_sets_in_the_app.md) · low · M
+- [x] [102-S21 Move the component sets into the app](102-S21_component_sets_in_the_app.md) · low · M
 
 - [ ] [103-F8 Install components in Settings](103-F8_install_components_in_settings.md) · medium · M · after 102
 

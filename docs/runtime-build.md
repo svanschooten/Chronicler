@@ -92,7 +92,8 @@ feature; an OpenAI-compatible server such as Ollama needs nothing.
 
 ## Components
 
-Until the component manager is part of the app, installing is a command line:
+`chronicler/core/components.py` installs and activates components. For now the only way to
+reach it is a command line, a thin layer in `scripts/runtime/launcher.py`:
 
 ```bash
 ./Chronicler components install transcription normalization recording server
@@ -106,11 +107,18 @@ needs. Without it, server mode exits with the command to install it rather than 
 traceback.
 
 The command adds to what is installed: after `components install transcription`,
-`components install server` leaves both. What is there is read from the active set itself, by
-the modules each component is for (`launcher.installed()`), so it also works after an update
-that brought newer locks. Installing transcription counts as having normalization too, since
-it brings the same packages; a component that another one covers is left out of the set, so
-asking for either of them again installs nothing.
+`components install server` leaves both, also after an update that brought newer locks.
+
+Transcription and normalization are separate components, but transcription brings every
+package normalization needs. So the packages cannot tell what the user asked for, and
+`installed.json` next to the active set does (`components.installed()`). In a release
+`extras.is_available()` follows it: with only transcription installed, normalization is not
+available. Adding it then changes the record and downloads nothing, because a component that
+another one covers is left out of the set.
+
+A set from a version without that record (1.2.4 and earlier), or a record about another set,
+is read by the modules each component is for. There transcription counts as having
+normalization too.
 
 There is no command to remove one. Delete the `components` folder
 ([where it lives](#where-it-lives-on-disk)) and install the ones to keep.
@@ -119,7 +127,12 @@ The set of requested components is installed with pip `--target` into a staging 
 named after a hash of their locks, and only renamed into place when pip succeeded - so a
 failed or interrupted install never leaves a half-populated directory behind. An `active`
 pointer names the set in use, and the launcher appends it to `sys.path` before Chronicler
-starts. Appending, not prepending: the runtime's own packages always win.
+starts. Appending, not prepending: the runtime's own packages always win. An install does the
+same in the running process, so a new component works without a restart.
+
+One install runs at a time, also between the app and a terminal, since both would use the
+same staging directory. A second one fails with a message. `.install.lock` in the
+`components` folder is an OS lock, so it goes away with the process that holds it.
 
 Because the directory is keyed by the locks rather than the app version, an update whose
 locks did not change reuses what is already installed.

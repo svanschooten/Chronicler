@@ -52,7 +52,9 @@ package is there and its library is not — a different problem with a different
 
 A release holds none of the extras. Transcription, normalisation, recording and the server
 are components there: installed from a terminal, from the hash-pinned locks the release
-ships. See [runtime-build.md](runtime-build.md#components).
+ships. See [runtime-build.md](runtime-build.md#components). There `is_available()` also needs
+the component to be one the user installed, because transcription brings the packages of
+normalization. In a checkout only the imports count.
 
 `llm` is not a component. `llama-cpp-python` has no wheels on PyPI to pin, and the
 OpenAI-compatible path, which is how most people reach a model, needs nothing at all. A
