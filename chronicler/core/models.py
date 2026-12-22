@@ -135,6 +135,9 @@ class AudioSource(BaseModel):
     added_at: datetime = Field(default_factory=datetime.now)
     start_offset: float = 0.0
     missing: bool = False
+    # When the database was busy: False for a track on disk that could not be given a row yet,
+    # None if its row, if any, could not be read. The rest of an unread track is unknown.
+    registered: bool | None = True
 
     speaker_id: uuid.UUID | None = None
     speaker_name: str | None = None

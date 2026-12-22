@@ -310,6 +310,9 @@ MESSAGES = {
     "sources": {
         "title": "Quellen",
         "empty": "Noch keine Audioquellen.",
+        "load_failed": "Fehler beim Laden der Audioquellen: {error}",
+        "not_registered": "Noch nicht registriert",
+        "unread": "Datenbank belegt, für Details aktualisieren",
         "no_speaker": "Kein Sprecher",
         "missing": "Fehlt",
         "missing_cannot_transcribe": "'{name}' liegt nicht mehr auf der Festplatte.",

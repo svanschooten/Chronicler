@@ -23,6 +23,18 @@ A row whose file has disappeared is **not deleted**. It comes back with `missing
 keeping its speaker assignment and history, because a file that vanished is usually a
 mistake to be corrected rather than an instruction to forget everything about it.
 
+The comparison only reads. A transaction is opened just for a track to add, one whose content
+changed, or a row to drop, so listing unchanged tracks never waits for a write. When there is
+something to write and the database stays locked, that is logged and the list is returned
+anyway, as the disk has it: a new track has `registered=False`, which the panel shows as "Not
+registered yet". The next listing registers it, and so does giving it a speaker.
+
+A write that outgrows SQLite's cache, about 2 MB, keeps readers out as well. Then the rows
+cannot be read either, and the list is what is on disk with `registered=None`: the panel says
+the database is busy rather than claim that a track has no speaker or was not transcribed.
+Tracks whose file is gone are left out until the rows can be read. Any other error is raised,
+and the panel shows it instead of an empty list.
+
 Normalisation outputs (`*.normalized.wav`) are skipped during the walk. They are
 derived artifacts, not sources in their own right.
 

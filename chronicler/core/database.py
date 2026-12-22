@@ -2,7 +2,14 @@ import uuid
 from datetime import datetime
 
 from sqlalchemy import Column, DateTime, ForeignKey, String, Table
+from sqlalchemy.exc import OperationalError
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
+
+
+def is_busy(error: OperationalError) -> bool:
+    """Whether SQLite gave up waiting on another connection's lock."""
+    message = str(error.orig or error).lower()
+    return "locked" in message or "busy" in message
 
 
 class Base(DeclarativeBase):
