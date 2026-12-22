@@ -89,6 +89,15 @@ def exposed_methods(cls: type) -> list[str]:
     return list(cls.__dict__.get(EXPOSED_ATTRIBUTE, ()))
 
 
+def _key_matches(given: bytes, expected: str) -> bool:
+    """
+    Whether the raw `X-API-Key` header holds the configured key. Compared as bytes, because
+    `compare_digest` raises TypeError for a string with a non-ASCII character. A client sends
+    its key as UTF-8, see `api_key_headers` in remote.py.
+    """
+    return secrets.compare_digest(given, expected.encode())
+
+
 class _UploadGuard:
     """
     ASGI middleware that checks an upload's API key before reading its body, then stops
@@ -122,7 +131,7 @@ class _UploadGuard:
         given = headers.get(b"x-api-key")
         if given is None:
             refusal = JSONResponse({"detail": "Not authenticated"}, status_code=401)
-        elif not secrets.compare_digest(given, self.api_key().encode()):
+        elif not _key_matches(given, self.api_key()):
             refusal = JSONResponse({"detail": "Could not validate credentials"}, status_code=403)
         else:
             refusal = None
@@ -270,7 +279,8 @@ class RpcServer:
         api_key_header = APIKeyHeader(name="X-API-Key")
 
         async def verify_api_key(api_key: str = Security(api_key_header)):
-            if not secrets.compare_digest(api_key, self.api_key):
+            # Starlette decodes headers as Latin-1, so this gives back the bytes as sent.
+            if not _key_matches(api_key.encode("latin-1"), self.api_key):
                 raise HTTPException(
                     status_code=status.HTTP_403_FORBIDDEN,
                     detail="Could not validate credentials",

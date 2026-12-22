@@ -645,3 +645,40 @@ def test_a_file_that_is_not_audio_is_explained_as_unprocessable():
     from chronicler.core.rpc import refusal_for
 
     assert refusal_for(UnsupportedAudioError("x")) == ("UnsupportedAudioError", 422)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("path", ["/system/ping", "/upload"])
+async def test_a_wrong_key_is_refused_whatever_characters_it_has(tmp_path, path):
+    """Ticket 092: a key with a non-ASCII character answered 500."""
+    db_manager, app = _build_server_app(tmp_path, api_key="valid-key")
+    try:
+        await db_manager.init_archive()
+        transport = ASGITransport(app=app)
+        async with AsyncClient(transport=transport, base_url="http://test") as client:
+            for key in ("bé".encode(), "bé".encode("latin-1"), b"\xff\xfe"):
+                resp = await client.post(path, json={}, headers={b"X-API-Key": key})
+                assert resp.status_code == 403, key
+    finally:
+        await db_manager.close_all()
+
+
+@pytest.mark.asyncio
+async def test_a_client_and_a_server_agree_on_a_non_ascii_key(tmp_path):
+    from chronicler.core.file_staging import RemoteFileStager
+    from chronicler.core.services.services import remote_services
+
+    db_manager, app = _build_server_app(tmp_path / "workspace", api_key="sleutel-é-鍵")
+    picked = tmp_path / "notes.txt"
+    picked.write_text("Alice: hi\n")
+    try:
+        await db_manager.init_archive()
+        transport = ASGITransport(app=app)
+        async with AsyncClient(transport=transport, base_url="http://test") as client:
+            remote = remote_services("http://test", "sleutel-é-鍵", client)
+            assert await remote.chronicles.list_chronicles() == []
+
+            stager = RemoteFileStager("http://test", "sleutel-é-鍵", client=client)
+            assert Path(await stager.stage(str(picked))).is_file()
+    finally:
+        await db_manager.close_all()
