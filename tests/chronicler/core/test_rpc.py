@@ -1,7 +1,9 @@
 import asyncio
 import inspect
 import io
+import threading
 from pathlib import Path
+from unittest.mock import MagicMock
 
 import pytest
 import pytest_asyncio
@@ -239,6 +241,39 @@ async def test_an_upload_that_breaks_off_leaves_no_partial_file(
 
     assert chunks > 2
     assert list(upload_dir.iterdir()) == []
+
+
+@pytest.mark.asyncio
+async def test_an_upload_is_written_off_the_event_loop(tmp_path, build_upload_app, monkeypatch):
+    """Ticket 093: a slow disk held up every other client for each chunk."""
+    app, _upload_dir = await build_upload_app(tmp_path)
+    threads = []
+    real_open = Path.open
+
+    def recording_open(self, mode="r", *args, **kwargs):
+        file = real_open(self, mode, *args, **kwargs)
+        if mode != "wb":
+            return file
+        recording = MagicMock(wraps=file)
+        recording.__enter__.return_value = recording
+        recording.__exit__.side_effect = lambda *_: file.close()
+
+        def write(chunk):
+            threads.append(threading.current_thread())
+            return file.write(chunk)
+
+        recording.write.side_effect = write
+        return recording
+
+    monkeypatch.setattr(Path, "open", recording_open)
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        files = {"file": ("big.wav", io.BytesIO(b"audio"), "audio/wav")}
+        response = await client.post("/upload", files=files, headers={"X-API-Key": "test-key"})
+
+    assert Path(response.json()["file_path"]).read_bytes() == b"audio"
+    assert threads
+    assert threading.current_thread() not in threads
 
 
 @pytest.mark.asyncio
