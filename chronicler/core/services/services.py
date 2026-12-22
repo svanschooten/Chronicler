@@ -2,13 +2,14 @@
 
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from typing import TypeVar
+from functools import cache
+from typing import Any, TypeVar, get_type_hints
 
 import httpx
 
 from chronicler.core.config import Settings
 from chronicler.core.database_manager import DatabaseManager
-from chronicler.core.remote import RemoteServiceProxy
+from chronicler.core.remote import remote
 from chronicler.core.services.chronicle_service import ChronicleService, LinkPolicy
 from chronicler.core.services.export_service import ExportService
 from chronicler.core.services.source_service import SourceService
@@ -47,18 +48,20 @@ class Services:
         The service of that class, for the RPC server, which is given classes to serve.
         Local sets only: a remote set holds proxies, which are not instances of the class.
         """
-        for service in (
-            self.chronicles,
-            self.tasks,
-            self.transcripts,
-            self.system,
-            self.exports,
-            self.sources,
-            self.summaries,
-        ):
+        for name in service_classes():
+            service = getattr(self, name)
             if isinstance(service, service_class):
                 return service
         raise LookupError(f"No {service_class.__name__} in these services")
+
+
+@cache
+def service_classes() -> dict[str, type]:
+    """
+    Every service class by its field in `Services`, whose annotations are the one list of
+    them. `Services.of`, `remote_services` and what a server publishes all follow it.
+    """
+    return {name: cls for name, cls in get_type_hints(Services).items() if name != "close"}
 
 
 def local_services(
@@ -88,13 +91,7 @@ def remote_services(url: str, api_key: str | None, client: httpx.AsyncClient) ->
     async def close() -> None:
         return None
 
-    return Services(
-        chronicles=RemoteServiceProxy(url, ChronicleService, client, api_key),  # type: ignore[arg-type]
-        tasks=RemoteServiceProxy(url, TaskService, client, api_key),  # type: ignore[arg-type]
-        transcripts=RemoteServiceProxy(url, TranscriptService, client, api_key),  # type: ignore[arg-type]
-        system=RemoteServiceProxy(url, SystemService, client, api_key),  # type: ignore[arg-type]
-        exports=RemoteServiceProxy(url, ExportService, client, api_key),  # type: ignore[arg-type]
-        sources=RemoteServiceProxy(url, SourceService, client, api_key),  # type: ignore[arg-type]
-        summaries=RemoteServiceProxy(url, SummaryService, client, api_key),  # type: ignore[arg-type]
-        close=close,
-    )
+    proxies: dict[str, Any] = {
+        name: remote(cls, url, client, api_key) for name, cls in service_classes().items()
+    }
+    return Services(**proxies, close=close)

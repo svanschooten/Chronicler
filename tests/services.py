@@ -10,7 +10,7 @@ from chronicler.core.services import (
     SummaryService,
     TranscriptService,
 )
-from chronicler.core.services.services import Services
+from chronicler.core.services.services import Services, service_classes
 
 
 def serving(*instances: Any) -> Callable[[], Any]:
@@ -34,16 +34,8 @@ def serving(*instances: Any) -> Callable[[], Any]:
 
 def fake_services(**services: Any) -> Services:
     """A `Services` of mocks, for a view test. Name a service to give it a specific double."""
-    return Services(
-        chronicles=services.get("chronicles", AsyncMock()),
-        tasks=services.get("tasks", AsyncMock()),
-        transcripts=services.get("transcripts", AsyncMock()),
-        system=services.get("system", AsyncMock()),
-        exports=services.get("exports", AsyncMock()),
-        sources=services.get("sources", AsyncMock()),
-        summaries=services.get("summaries", AsyncMock()),
-        close=AsyncMock(),
-    )
+    doubles: dict[str, Any] = {name: AsyncMock() for name in service_classes()}
+    return Services(**{**doubles, "close": AsyncMock(), **services})
 
 
 def build_services(db_manager: Any, chronicle_repository: Any, known_speakers: Any = None):
