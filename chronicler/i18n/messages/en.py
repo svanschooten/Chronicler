@@ -311,7 +311,6 @@ MESSAGES = {
         "normalize": "Normalize this track",
         "normalize_unavailable": "Loudness normalisation is not available here",
         "transcribe_unavailable": "Transcription is not available here",
-        "record_unavailable": "Recording is not available in this build",
         "normalized": "Normalized",
         "failed": "Failed",
         "record": "Record a new source",

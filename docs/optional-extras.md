@@ -87,8 +87,10 @@ to fail.
 
 `is_usable()` is `is_available() or can_install()`: a source checkout missing an extra is
 one prompt away from having it, so the button stays live and `ExtraInstaller` does its
-job. A packaged build missing one is not, so the button greys out and its tooltip says
-so. The install prompt that used to appear and then fail is gone.
+job. A packaged build missing one is not, so the button greys out and its tooltip says how
+to install it (`unavailable_message()`), or which system library is missing. Transcribe and
+Normalize do the same, except in a thin client: there the component is missing on the
+server, so the tooltip only says that it is not available. The install prompt that used to appear and then fail is gone.
 
 Recording asks locally on purpose — the microphone is on the machine running the UI in
 every deployment mode. Transcription and normalisation run in the worker, which is the

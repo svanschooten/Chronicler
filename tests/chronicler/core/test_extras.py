@@ -251,6 +251,33 @@ class TestEmbeddedRuntime:
 
         assert command in extras.missing_message("transcription")
 
+    @pytest.mark.parametrize(("platform", "named"), [("linux", True), ("win32", False)])
+    def test_a_component_names_the_system_library_it_also_needs(
+        self, runtime, monkeypatch, platform, named
+    ):
+        """The Windows wheel brings its own PortAudio."""
+        (runtime / "component-recording.lock").write_text("sounddevice==0.5.6\n")
+        monkeypatch.setattr(extras.sys, "platform", platform)
+
+        message = extras.missing_message("recording")
+
+        assert ("libportaudio2" in message) is named
+        assert message.endswith("components install recording")
+
+    @pytest.mark.parametrize(
+        ("error", "expected"),
+        [
+            (ImportError("nope"), "components install recording"),
+            (OSError("PortAudio library not found"), "needs the system library libportaudio2"),
+            (RuntimeError("no sound server"), "no sound server"),
+        ],
+    )
+    def test_the_unavailable_message_follows_what_went_wrong(self, runtime, error, expected):
+        (runtime / "component-recording.lock").write_text("sounddevice==0.5.6\n")
+
+        with patch.object(extras.importlib, "import_module", side_effect=error):
+            assert expected in extras.unavailable_message("recording")
+
     def test_an_extra_without_a_lock_is_not_in_this_build(self, runtime):
         message = extras.missing_message("llm")
 

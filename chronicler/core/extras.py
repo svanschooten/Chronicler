@@ -116,14 +116,18 @@ def is_available(name: str) -> bool:
     A real import, not a find_spec check: a binding whose system library is absent
     imports and then raises. See docs/optional-extras.md.
     """
-    extra = get_extra(name)
+    return import_error(name) is None
+
+
+def import_error(name: str) -> Exception | None:
+    """What importing `name`'s modules raises right now, or None when they all import."""
     try:
-        for module in extra.modules:
+        for module in get_extra(name).modules:
             importlib.import_module(module)
-    except Exception:
+    except Exception as error:
         logger.debug(f"Extra {name!r} is unavailable", exc_info=True)
-        return False
-    return True
+        return error
+    return None
 
 
 def download_estimate(name: str) -> str:
@@ -147,15 +151,30 @@ def missing_message(name: str, error: BaseException | None = None) -> str:
         # The names the release workflow gives the files. The Windows desktop executable
         # has no console, so there the command needs the other one.
         program = "Chronicler-cli.exe" if sys.platform == "win32" else "./Chronicler"
+        system = ""
+        if extra.system_packages and sys.platform != "win32":
+            system = f"It also needs {', '.join(extra.system_packages)} ({extra.apt_hint}). "
         return (
-            f"{extra.purpose} is a downloadable component. Install it from a terminal "
-            f"with: {program} components install {extra.name}"
+            f"{extra.purpose} is a downloadable component. {system}Install it from a "
+            f"terminal, then start Chronicler again: {program} components install {extra.name}"
         )
 
     message = f"{extra.purpose} requires the '{extra.name}' extra ({extra.pip_extra})."
     if extra.system_packages:
         message += f" On Linux it also needs {', '.join(extra.system_packages)} ({extra.apt_hint})."
     return message
+
+
+def unavailable_message(name: str) -> str:
+    """
+    Why `name` does not work on this machine, for a button that is greyed out. A disabled
+    button cannot be clicked, so its tooltip is the only place to say what to do.
+    """
+    error = import_error(name)
+    if error is None or isinstance(error, (ImportError, OSError)):
+        return missing_message(name, error)
+    # Installed, and its library too: PortAudio without a sound server, for one.
+    return f"{get_extra(name).purpose} is not possible here: {error}"
 
 
 def is_embedded_runtime() -> bool:

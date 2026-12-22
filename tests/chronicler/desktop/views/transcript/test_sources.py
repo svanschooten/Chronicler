@@ -1,11 +1,12 @@
 """Tests for the Sources panel - a chronicle's audio tracks and the actions on them."""
 
 import asyncio
-from unittest.mock import AsyncMock, MagicMock
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import flet as ft
 import pytest
 
+from chronicler.core.config import Mode, Settings
 from chronicler.core.models import AudioSource, Chronicle, SourceState
 from chronicler.desktop.theme import theme_colors
 from chronicler.desktop.views.transcript.sources import SourcesPanel
@@ -32,7 +33,13 @@ def source(filename="alice.mp3", **overrides):
 
 @pytest.fixture
 def make_panel():
-    def _make(transcript_service=None, task_service=None, chronicle=None, capabilities=None):
+    def _make(
+        transcript_service=None,
+        task_service=None,
+        chronicle=None,
+        capabilities=None,
+        settings=None,
+    ):
         # One double answers for both services the panel asks: the tracks and the speakers.
         transcript_service = transcript_service or AsyncMock()
         panel = SourcesPanel(
@@ -42,7 +49,7 @@ def make_panel():
             task_service or AsyncMock(),
             theme_colors(True),
             MagicMock(),
-            None,
+            settings,
             capabilities,
         )
         panel.source_list.update = MagicMock()
@@ -483,7 +490,43 @@ class TestCapabilityGating:
         normalize, transcribe = _buttons(panel)
         assert normalize.disabled is False
         assert transcribe.disabled is True
-        assert "not available" in transcribe.tooltip
+
+    @pytest.mark.asyncio
+    async def test_a_release_says_how_to_install_what_is_missing(self, make_panel):
+        """A disabled button cannot be clicked, so its tooltip has to carry the command."""
+        transcript_service = AsyncMock()
+        transcript_service.list_audio_sources.return_value = [source()]
+        panel = make_panel(
+            transcript_service=transcript_service,
+            capabilities=lambda: set(),
+            settings=Settings(mode=Mode.FULL_STACK),
+        )
+
+        with (
+            patch("chronicler.core.extras.is_embedded_runtime", return_value=True),
+            patch("chronicler.core.extras.is_component", return_value=True),
+        ):
+            await panel.load()
+
+        normalize, transcribe = _buttons(panel)
+        assert "components install normalization" in normalize.tooltip
+        assert "components install transcription" in transcribe.tooltip
+
+    @pytest.mark.asyncio
+    async def test_a_thin_client_is_not_told_to_install_what_its_server_lacks(self, make_panel):
+        transcript_service = AsyncMock()
+        transcript_service.list_audio_sources.return_value = [source()]
+        panel = make_panel(
+            transcript_service=transcript_service,
+            capabilities=lambda: set(),
+            settings=Settings(mode=Mode.THIN_CLIENT),
+        )
+
+        await panel.load()
+
+        for button in _buttons(panel):
+            assert "not available" in button.tooltip
+            assert "install" not in button.tooltip
 
     @pytest.mark.asyncio
     async def test_a_missing_normalize_capability_disables_that_button(self, make_panel):

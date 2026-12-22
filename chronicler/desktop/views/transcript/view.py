@@ -209,7 +209,7 @@ class TranscriptView(ft.Column):
 
         Enabled when the extra is there, and also when it is merely missing from a source
         checkout - that is one prompt away. A packaged build without it cannot be fixed
-        from here, so the button says so instead of opening a dialog that ends in an
+        from here, so its tooltip says what to install instead of opening a dialog that ends in an
         error. See docs/optional-extras.md.
         """
         usable = extras.is_usable("recording")
@@ -218,7 +218,7 @@ class TranscriptView(ft.Column):
             icon=ft.Icons.MIC,
             on_click=self.record_clicked,
             disabled=not usable,
-            tooltip=None if usable else t("sources.record_unavailable"),
+            tooltip=None if usable else extras.unavailable_message("recording"),
         )
 
     def _show_chronicle(self) -> None:
