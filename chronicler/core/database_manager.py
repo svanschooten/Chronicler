@@ -23,7 +23,7 @@ from sqlalchemy.ext.asyncio import (
 from sqlalchemy.pool import NullPool
 
 from chronicler.core.database import DBChronicle, DBTask
-from chronicler.core.file_staging import is_staged_name
+from chronicler.core.file_staging import STAGED_ID_LENGTH, is_staged_name
 from chronicler.core.models import Snapshot, TaskStatus
 from chronicler.core.workspace_lock import WorkspaceLock
 
@@ -318,8 +318,9 @@ class DatabaseManager:
         """
         Removes staged files that no task needs any more: from an import that never got
         queued, or whose task or chronicle was deleted. A task that is not DONE keeps its
-        file, since it can still run or be run again. A staged name is random, so looking
-        for it in the payloads' text is enough, also after the workspace was moved.
+        file, since it can still run or be run again. A staged name starts with a random
+        id, so looking for that in the payloads' text is enough, also after the workspace
+        was moved. Not the whole name: JSON escapes a suffix that is not ASCII.
         """
         async with self.get_archive_session() as session:
             payloads = await session.scalars(
@@ -331,7 +332,7 @@ class DatabaseManager:
         await asyncio.to_thread(
             _clear_files,
             self.workspace_path / "imports",
-            lambda name: is_staged_name(name) and name not in needed,
+            lambda name: is_staged_name(name) and name[:STAGED_ID_LENGTH] not in needed,
         )
 
     def get_imports_path(self) -> Path:
