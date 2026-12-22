@@ -19,7 +19,10 @@ def sanitize_stage_name(original_filename: str | None) -> str:
     return f"{uuid.uuid4().hex}{safe_suffix}"
 
 
-_STAGED_NAME = re.compile(r"[0-9a-f]{32}(\.[^/\\]*)?")
+STAGED_ID_LENGTH = 32
+"""How many characters of a staged name are its random id; the rest is the suffix."""
+
+_STAGED_NAME = re.compile(rf"[0-9a-f]{{{STAGED_ID_LENGTH}}}(\.[^/\\]*)?")
 
 
 def is_staged_name(name: str) -> bool:

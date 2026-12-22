@@ -685,6 +685,12 @@ async def test_opening_a_workspace_deletes_staged_files_no_task_needs(tmp_path):
                 Task(type=TaskType.IMPORT, status=status, data=json.dumps({"file_path": str(file)}))
             )
         await tasks.create(Task(type=TaskType.CLEAN))  # a task with no payload
+        # Escaped in the payload, so the file's own name is not in its text.
+        accented = imports / sanitize_stage_name("notes.téxt")
+        accented.write_text("Alice: hi\n")
+        await tasks.create(
+            Task(type=TaskType.IMPORT, data=json.dumps({"file_path": str(accented)}))
+        )
     await db_manager.close_all()
     orphan = imports / sanitize_stage_name("cancelled.wav")
     orphan.write_text("audio")
@@ -698,4 +704,4 @@ async def test_opening_a_workspace_deletes_staged_files_no_task_needs(tmp_path):
     done = kept.pop(TaskStatus.DONE)
     assert not done.exists()
     assert not orphan.exists()
-    assert set(imports.iterdir()) == {*kept.values(), own}
+    assert set(imports.iterdir()) == {*kept.values(), accented, own}
