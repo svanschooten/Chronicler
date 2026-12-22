@@ -357,7 +357,7 @@ Found while checking 098 in a real client.
 
 ### Wave 15: components without a terminal
 
-101 is a fix for what 1.2.4 installs and can be released on its own, as 1.2.5.
+Released together as 1.2.5. 106 and 107 were found along the way.
 
 - [x] [101-H8 The release installs a withdrawn audio library](101-H8_withdrawn_av_in_locks.md) · high · S
 
@@ -368,5 +368,7 @@ Found while checking 098 in a real client.
 - [x] [104-F9 Greyed-out buttons refer to Settings, or install at once](104-F9_buttons_for_missing_components.md) · medium · S · after 103
 
 - [x] [105-F10 Remove components in Settings](105-F10_remove_components.md) · low · M · after 102, 103
+
+- [x] [106-M18 Building the release twice keeps the first runtime](106-M18_stale_runtime_in_rebuild.md) · medium · XS
 
 - [x] [107-F11 Say when an installed component is out of date, and update it](107-F11_update_components.md) · medium · S · after 105
