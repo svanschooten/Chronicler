@@ -1,5 +1,7 @@
 """Tests for the embedded-runtime lock tooling and the locks it produced."""
 
+from pathlib import Path
+
 import pytest
 
 from scripts.runtime import locks
@@ -48,6 +50,43 @@ class TestParsing:
         blocks = locks.parse_blocks(UV_OUTPUT)
 
         assert set(locks.without(blocks, {"pyyaml": []})) == {"hf-xet"}
+
+
+class TestUpgrading:
+    """Ticket 101: moving one package must not move the rest."""
+
+    PYPROJECT_PINS = "av==18.1.0 \\\n    --hash=sha256:a\nnumpy==2.5.3 \\\n    --hash=sha256:b\n"
+
+    @pytest.fixture
+    def compiled(self, tmp_path, monkeypatch):
+        """The uv commands that ran, and what the first one's output file held beforehand."""
+        (tmp_path / "base.lock").write_text(self.PYPROJECT_PINS)
+        runs = []
+
+        def uv(command, check):
+            output = Path(command[command.index("-o") + 1])
+            runs.append((command, output.read_text() if output.is_file() else ""))
+            output.write_text(self.PYPROJECT_PINS)
+
+        monkeypatch.setattr(locks.subprocess, "run", uv)
+        return runs
+
+    def test_one_package_is_upgraded_and_the_other_pins_are_kept(self, compiled, tmp_path):
+        locks.generate("linux", tmp_path, upgrade_packages=["av", "certifi"])
+
+        command, seed = compiled[0]
+        assert [
+            command[at + 1] for at, part in enumerate(command) if part == "--upgrade-package"
+        ] == ["av", "certifi"]
+        assert "--upgrade" not in command
+        assert "numpy==2.5.3" in seed
+
+    def test_only_the_shared_resolution_upgrades(self, compiled, tmp_path):
+        """The base and the components follow its versions."""
+        locks.generate("linux", tmp_path, upgrade_packages=["av"])
+
+        assert len(compiled) == len(COMPONENTS) + 2
+        assert all("--upgrade-package" not in command for command, _ in compiled[1:])
 
 
 class TestStaleness:

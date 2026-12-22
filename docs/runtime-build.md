@@ -70,7 +70,12 @@ already provide.
 ```bash
 python scripts/runtime/locks.py            # after a pyproject.toml change; keeps existing pins
 python scripts/runtime/locks.py --upgrade  # move everything to the newest allowed versions
+python scripts/runtime/locks.py --upgrade-package av==18.1.1  # move only this one; can be repeated
 ```
+
+Nothing warns when a locked version is withdrawn from PyPI or gets a security advisory: pip
+installs a hash-pinned version even when it is yanked, and Dependabot does not read these
+locks. Update just that package then, to the version with the fix, so a fix release does not also change everything else.
 
 The CI job *Runtime Locks Are Current* runs `--check` and fails when the committed locks no
 longer match `pyproject.toml`. uv resolves for Windows from Linux, so one runner checks both.

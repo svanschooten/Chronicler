@@ -7,12 +7,13 @@ component (or two components) gets one version everywhere. The base is then lock
 its own against those versions, and each component lock holds only what the base does
 not already provide.
 
-Existing pins are kept unless --upgrade is given, so regenerating after a pyproject.toml
+Existing pins are kept unless an upgrade is asked for, so regenerating after a pyproject.toml
 change only moves what that change requires. --check fails when the committed locks are
 out of date, which is what CI runs.
 
     python scripts/runtime/locks.py                   # refresh every platform
     python scripts/runtime/locks.py --upgrade         # move to the newest allowed versions
+    python scripts/runtime/locks.py --upgrade-package av==18.1.1  # only this one; repeatable
     python scripts/runtime/locks.py --check --platform linux
 """
 
@@ -23,6 +24,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+from collections.abc import Sequence
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -51,6 +53,7 @@ def compile_lock(
     extras: list[str],
     constraints: Path | None = None,
     upgrade: bool = False,
+    upgrade_packages: Sequence[str] = (),
 ) -> None:
     command = [
         *uv(),
@@ -75,6 +78,8 @@ def compile_lock(
         command += ["-c", str(constraints)]
     if upgrade:
         command.append("--upgrade")
+    for package in upgrade_packages:
+        command += ["--upgrade-package", package]
     subprocess.run(command, check=True)
 
 
@@ -119,7 +124,9 @@ def read_existing(directory: Path) -> Blocks:
     return merged
 
 
-def generate(platform: str, existing: Path, upgrade: bool = False) -> dict[str, str]:
+def generate(
+    platform: str, existing: Path, upgrade: bool = False, upgrade_packages: Sequence[str] = ()
+) -> dict[str, str]:
     """The rendered lock files for `platform`, keyed by file name."""
     with tempfile.TemporaryDirectory() as scratch:
         work = Path(scratch)
@@ -127,7 +134,13 @@ def generate(platform: str, existing: Path, upgrade: bool = False) -> dict[str, 
         seed = {} if upgrade else read_existing(existing)
         if seed:
             everything.write_text(render(seed))
-        compile_lock(platform, everything, list(COMPONENTS), upgrade=upgrade)
+        compile_lock(
+            platform,
+            everything,
+            list(COMPONENTS),
+            upgrade=upgrade,
+            upgrade_packages=upgrade_packages,
+        )
 
         pins = work / "pins.txt"
         pinned = parse_blocks(everything.read_text())
@@ -166,12 +179,21 @@ def main() -> None:
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--check", action="store_true", help="fail if the locks are out of date")
     mode.add_argument("--upgrade", action="store_true", help="move to the newest versions")
+    mode.add_argument(
+        "--upgrade-package",
+        action="append",
+        default=[],
+        metavar="NAME[==VERSION]",
+        help="move only this package, to its newest version unless one is given; repeatable",
+    )
     args = parser.parse_args()
 
     stale = False
     for platform in args.platform or sorted(PLATFORMS):
         directory = (args.out or LOCKS_DIR) / platform
-        rendered = generate(platform, directory, upgrade=args.upgrade)
+        rendered = generate(
+            platform, directory, upgrade=args.upgrade, upgrade_packages=args.upgrade_package
+        )
         if args.check:
             changes = differences(directory, rendered)
             if changes:
