@@ -171,6 +171,8 @@ class ComponentInstalls:
         self._set(name, found)
         # Installed, but not usable yet: the system library it needs is missing.
         self.notify(t("extras.installed", name=label) if result.ok else result.output)
+        # It can bring what another one needs, as transcription does for normalization.
+        await self.check()
         await self.on_installed()
 
     async def _remove(self, name: str) -> None:
