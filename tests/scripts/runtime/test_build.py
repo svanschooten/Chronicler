@@ -9,6 +9,9 @@ import pytest
 
 from scripts.runtime import build
 
+# rustup finds its toolchain in the home directory.
+pytestmark = pytest.mark.real_home
+
 CARGO_TOML = """\
 [package]
 name = "pyapp"
