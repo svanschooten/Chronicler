@@ -5,9 +5,21 @@ from types import SimpleNamespace
 
 import pytest
 
-from chronicler.core import extras
 from scripts.runtime import launcher
-from scripts.runtime.pins import COMPONENTS
+
+# What each lock holds, as modules. Transcription brings all of normalization, as the real
+# locks do.
+LOCKED = {
+    "transcription": ("faster_whisper", "av", "numpy"),
+    "normalization": ("av", "numpy"),
+    "recording": ("sounddevice",),
+    "server": ("fastapi", "uvicorn", "python_multipart"),
+}
+
+
+def _write_lock(locks: Path, component: str, version: int = 1) -> None:
+    lines = [f"{module}=={version} \\\n    --hash=sha256:0\n" for module in LOCKED[component]]
+    (locks / f"component-{component}.lock").write_text("".join(lines))
 
 
 @pytest.fixture
@@ -15,8 +27,8 @@ def runtime(tmp_path, monkeypatch):
     """A runtime with a lock per component, and the pip commands that were run in it."""
     locks = tmp_path / "locks"
     locks.mkdir()
-    for name in COMPONENTS:
-        (locks / f"component-{name}.lock").write_text(f"{name}==1\n")
+    for name in LOCKED:
+        _write_lock(locks, name)
     monkeypatch.setattr(launcher, "LOCKS", locks)
     monkeypatch.setattr(launcher, "components_root", lambda: tmp_path / "components")
     state = SimpleNamespace(locks=locks, commands=[], returncode=0)
@@ -26,7 +38,7 @@ def runtime(tmp_path, monkeypatch):
         target = Path(command[command.index("--target") + 1])
         target.mkdir(parents=True)
         for lock in (Path(part) for part in command if part.endswith(".lock")):
-            for module in extras.get_extra(lock.stem.removeprefix("component-")).modules:
+            for module in LOCKED[lock.stem.removeprefix("component-")]:
                 # A package or a single file: sounddevice is one file.
                 if module == "sounddevice":
                     (target / f"{module}.py").touch()
@@ -60,10 +72,44 @@ def test_a_component_that_is_there_is_not_installed_again(runtime):
     assert "av" in _active()
 
 
+@pytest.mark.parametrize("again", ["transcription", "normalization"])
+def test_nothing_is_installed_when_transcription_already_brought_it(runtime, again):
+    """Transcription holds normalization's modules, so that shows up as installed too."""
+    launcher.install(["transcription"])
+    launcher.install([again])
+
+    assert len(runtime.commands) == 1
+    assert _active() == set(LOCKED["transcription"])
+
+
+def test_a_set_that_was_installed_with_both_is_used_as_it_is(runtime):
+    """Earlier versions named the set after every component on the command line."""
+    both = launcher.components_root() / launcher.set_key(["normalization", "transcription"])
+    for module in LOCKED["transcription"]:
+        (both / module).mkdir(parents=True)
+    (launcher.components_root() / "active").write_text(both.name)
+
+    launcher.install(["transcription"])
+
+    assert runtime.commands == []
+    assert launcher.active_dir() == both
+
+
+def test_adding_normalization_to_transcription_with_newer_locks_installs_again(runtime):
+    launcher.install(["transcription"])
+    _write_lock(runtime.locks, "transcription", version=2)
+    _write_lock(runtime.locks, "normalization", version=2)
+
+    launcher.install(["normalization"])
+
+    assert len(runtime.commands) == 2
+    assert _active() == set(LOCKED["transcription"])
+
+
 def test_the_others_are_also_kept_after_an_update_with_newer_locks(runtime):
     """The set's name is a hash of its locks, so it no longer says what is in it."""
     launcher.install(["normalization"])
-    (runtime.locks / "component-normalization.lock").write_text("normalization==2\n")
+    _write_lock(runtime.locks, "normalization", version=2)
 
     launcher.install(["recording"])
 

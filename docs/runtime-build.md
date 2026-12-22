@@ -99,7 +99,8 @@ The command adds to what is installed: after `components install transcription`,
 `components install server` leaves both. What is there is read from the active set itself, by
 the modules each component is for (`launcher.installed()`), so it also works after an update
 that brought newer locks. Installing transcription counts as having normalization too, since
-it brings the same modules.
+it brings the same packages; a component that another one covers is left out of the set, so
+asking for either of them again installs nothing.
 
 There is no command to remove one. Delete the `components` folder
 ([where it lives](#where-it-lives-on-disk)) and install the ones to keep.

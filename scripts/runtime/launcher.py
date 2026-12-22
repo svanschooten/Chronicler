@@ -7,6 +7,7 @@ for the component manager until that is part of the app itself. See docs/runtime
 """
 
 import hashlib
+import re
 import shutil
 import subprocess
 import sys
@@ -73,12 +74,35 @@ def installed() -> list[str]:
     ]
 
 
+def locked_packages(name: str) -> set[str]:
+    """The `package==version` pins in a component's lock."""
+    (lock,) = lock_files([name])
+    return set(re.findall(r"^[^\s#=]+==[^\s;\\]+", lock.read_text(), re.MULTILINE))
+
+
+def without_covered(names: list[str]) -> list[str]:
+    """
+    `names` without the components that another one brings in full, as transcription does
+    normalization. They would add nothing but a different set name, and so a second copy.
+    """
+    kept: list[str] = []
+    covered: set[str] = set()
+    for name in sorted(names, key=lambda name: (-len(locked_packages(name)), name)):
+        packages = locked_packages(name)
+        if not packages <= covered:
+            kept.append(name)
+            covered |= packages
+    return kept
+
+
 def install(names: list[str]) -> int:
     """Adds `names` to the components that are installed. See docs/runtime-build.md."""
     names = sorted({*names, *installed()})
     root = components_root()
     root.mkdir(parents=True, exist_ok=True)
-    key = set_key(names)
+    # Earlier versions named the set after every component; one that is there is still good.
+    needed = names if (root / set_key(names)).is_dir() else without_covered(names)
+    key = set_key(needed)
     final = root / key
     if final.is_dir():
         print(f"already installed: {key}")
@@ -100,7 +124,7 @@ def install(names: list[str]) -> int:
             "--target",
             str(staging),
         ]
-        for path in lock_files(names):
+        for path in lock_files(needed):
             command += ["-r", str(path)]
         started = time.monotonic()
         result = subprocess.run(command)
