@@ -1,6 +1,7 @@
 """The `components` command line, a thin layer over `chronicler.core.components`."""
 
 import sys
+import threading
 from types import SimpleNamespace
 
 import pytest
@@ -45,7 +46,7 @@ def test_an_install_that_fails_says_why_and_exits_with_an_error(install, monkeyp
     assert "unknown component: nonsense" in capsys.readouterr().err
 
 
-@pytest.mark.parametrize("args", [["install"], ["nonsense"]])
+@pytest.mark.parametrize("args", [["install"], ["remove"], ["nonsense"]])
 def test_a_command_it_does_not_know_shows_the_usage(install, monkeypatch, args):
     assert "usage" in str(_run(monkeypatch, "components", *args))
     assert install.names is None
@@ -53,10 +54,42 @@ def test_a_command_it_does_not_know_shows_the_usage(install, monkeypatch, args):
 
 def test_starting_the_app_activates_the_components_first(monkeypatch):
     order = []
+    cleaned = threading.Event()
     monkeypatch.setattr(components, "activate", lambda: order.append("activate"))
+    monkeypatch.setattr(components, "clean_up", cleaned.set)
     monkeypatch.setattr("chronicler.__main__.main", lambda: order.append("main"))
     monkeypatch.setattr(sys, "argv", ["chronicler"])
 
     launcher.main()
 
     assert order == ["activate", "main"]
+    assert cleaned.wait(5)
+
+
+def test_remove_says_what_is_left_and_when_it_takes_effect(monkeypatch, capsys):
+    """Ticket 105."""
+    removed = []
+
+    def fake(names, show_output=False):
+        removed.extend(names)
+        return InstallResult(True, "installed components: server")
+
+    monkeypatch.setattr(components, "remove", fake)
+
+    assert _run(monkeypatch, "components", "remove", "recording") == 0
+
+    assert removed == ["recording"]
+    shown = capsys.readouterr().out
+    assert "installed components: server" in shown
+    assert "started again" in shown
+
+
+def test_a_removal_that_fails_exits_with_an_error(monkeypatch, capsys):
+    result = InstallResult(False, "not installed: recording")
+    monkeypatch.setattr(components, "remove", lambda names, show_output=False: result)
+
+    assert _run(monkeypatch, "components", "remove", "recording") == 1
+
+    printed = capsys.readouterr()
+    assert "not installed: recording" in printed.err
+    assert "started again" not in printed.out

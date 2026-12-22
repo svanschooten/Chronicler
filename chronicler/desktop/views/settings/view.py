@@ -404,7 +404,8 @@ class SettingsView(ft.Column):
         missing = (
             self.components is not None
             and NORMALIZATION in self.components.names
-            and self.components.status(NORMALIZATION).state not in (State.CHECKING, State.INSTALLED)
+            and self.components.status(NORMALIZATION).state
+            in (State.MISSING, State.WAITING, State.INSTALLING)
             and not self.components.installs_on_click(NORMALIZATION)
         )
         self.normalize_first.disabled = missing

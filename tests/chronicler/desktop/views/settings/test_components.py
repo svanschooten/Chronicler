@@ -1,6 +1,7 @@
 """The list of optional components on the settings page."""
 
 import asyncio
+from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
 import flet as ft
@@ -29,6 +30,10 @@ def _buttons(control) -> list[ft.FilledButton]:
     return [c for c in _controls(control) if isinstance(c, ft.FilledButton)]
 
 
+def _remove_buttons(control) -> list[ft.TextButton]:
+    return [c for c in _controls(control) if isinstance(c, ft.TextButton)]
+
+
 @pytest.fixture
 def build(isolated_config, monkeypatch):
     monkeypatch.setattr(extras, "is_installable", lambda name: True)
@@ -39,6 +44,7 @@ def build(isolated_config, monkeypatch):
         for name, status in statuses.items():
             installs._statuses[name] = status
         installs.start = MagicMock()
+        installs.remove = MagicMock()
         view = SettingsView(settings, components=installs)
         (listed,) = [c for c in view.controls if isinstance(c, ComponentList)]
         return listed, installs
@@ -61,6 +67,8 @@ def test_a_missing_component_shows_its_size_and_a_button(build):
         (State.WAITING, "Waiting"),
         (State.INSTALLING, "Installing"),
         (State.INSTALLED, "Installed"),
+        (State.REMOVING, "Removing"),
+        (State.REMOVED, "Removed after a restart"),
     ],
 )
 def test_the_other_states_have_no_button(build, state, shown):
@@ -104,9 +112,9 @@ async def _click(listed, monkeypatch, choice: int | None):
     """Clicks Install; `choice` is the dialog button to answer with, None expects no dialog."""
     page = MagicMock(spec=ft.Page)
     monkeypatch.setattr(ComponentList, "page", page)
-    (button,) = _buttons(listed)
-    assert button.on_click == listed._install_clicked
-    task = asyncio.ensure_future(listed._install_clicked(MagicMock(control=button)))
+    (button,) = _buttons(listed) or _remove_buttons(listed)
+    handler: Any = button.on_click
+    task = asyncio.ensure_future(handler(MagicMock(control=button)))
     if choice is None:
         await asyncio.wait_for(task, 1)
         page.show_dialog.assert_not_called()
@@ -204,7 +212,7 @@ class TestNormalizeFirst:
         assert view.normalize_first.disabled is True
         assert "Normalization is not installed" in view.normalize_first.tooltip
 
-    @pytest.mark.parametrize("state", [State.INSTALLED, State.CHECKING])
+    @pytest.mark.parametrize("state", [State.INSTALLED, State.CHECKING, State.REMOVED])
     def test_it_works_when_installed_or_not_known_yet(self, page, state):
         view, _ = page(state)
 
@@ -277,3 +285,54 @@ class TestNormalizeFirst:
         await self._turn(view, True)
 
         assert view.settings.transcription.normalize_first is False
+
+
+class TestRemoving:
+    """Ticket 105."""
+
+    @pytest.fixture(autouse=True)
+    def release(self, monkeypatch):
+        monkeypatch.setattr(extras, "is_component", lambda name: True)
+
+    def test_an_installed_component_can_be_removed(self, build):
+        listed, _ = build({"server": Status(State.INSTALLED)})
+
+        assert [button.content for button in _remove_buttons(listed)] == ["Remove"]
+        assert "Installed" in _text(listed)
+
+    def test_not_when_running_from_source(self, build, monkeypatch):
+        """There the packages belong to the user's own Python environment."""
+        monkeypatch.setattr(extras, "is_component", lambda name: False)
+        listed, _ = build({"server": Status(State.INSTALLED)})
+
+        assert _remove_buttons(listed) == []
+
+    @pytest.mark.parametrize("auto_install", [False, True])
+    @pytest.mark.asyncio
+    async def test_it_always_asks_first(self, build, monkeypatch, auto_install):
+        settings = Settings(extras={"auto_install": auto_install})
+        listed, installs = build({"server": Status(State.INSTALLED)}, settings)
+
+        dialog = await _click(listed, monkeypatch, choice=1)
+
+        assert "Remove Server?" in dialog.title.value
+        assert "starts again" in _text(dialog)
+        installs.remove.assert_called_once_with("server")
+
+    @pytest.mark.asyncio
+    async def test_cancel_removes_nothing(self, build, monkeypatch):
+        listed, installs = build({"server": Status(State.INSTALLED)})
+
+        await _click(listed, monkeypatch, choice=0)
+
+        installs.remove.assert_not_called()
+
+    @pytest.mark.asyncio
+    async def test_until_the_restart_it_can_be_undone_without_asking(self, build, monkeypatch):
+        """Nothing is downloaded: the old set is still there."""
+        listed, installs = build({"server": Status(State.REMOVED)})
+        assert [button.content for button in _remove_buttons(listed)] == ["Undo"]
+
+        await _click(listed, monkeypatch, choice=None)
+
+        installs.start.assert_called_once_with("server")

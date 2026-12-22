@@ -7,6 +7,7 @@ docs/runtime-build.md.
 """
 
 import sys
+import threading
 import time
 
 from chronicler.core import components
@@ -16,6 +17,15 @@ def install(names: list[str]) -> int:
     result = components.install(names, show_output=True)
     print(result.output, file=sys.stdout if result.ok else sys.stderr)
     return 0 if result.ok else 1
+
+
+def remove(names: list[str]) -> int:
+    result = components.remove(names, show_output=True)
+    print(result.output, file=sys.stdout if result.ok else sys.stderr)
+    if not result.ok:
+        return 1
+    print("A Chronicler that is running keeps what was removed until it is started again.")
+    return 0
 
 
 def smoke(audio: str) -> int:
@@ -53,13 +63,18 @@ def main() -> None:
         action, rest = (args[1], args[2:]) if len(args) > 1 else ("where", [])
         if action == "install" and rest:
             raise SystemExit(install(rest))
+        if action == "remove" and rest:
+            raise SystemExit(remove(rest))
         if action == "smoke" and rest:
             raise SystemExit(smoke(rest[0]))
         if action == "where":
             raise SystemExit(where())
-        raise SystemExit("usage: components install <name>... | smoke <audio> | where")
+        raise SystemExit(
+            "usage: components install <name>... | remove <name>... | smoke <audio> | where"
+        )
 
     components.activate()
+    threading.Thread(target=components.clean_up, daemon=True).start()
     from chronicler.__main__ import main as chronicler_main
 
     chronicler_main()

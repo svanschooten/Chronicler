@@ -1,7 +1,11 @@
 """Installing components in the embedded runtime, with pip replaced by one that makes modules."""
 
+import os
+import shutil
 import subprocess
 import sys
+from collections.abc import Iterator
+from contextlib import contextmanager
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -51,13 +55,67 @@ def runtime(tmp_path, monkeypatch):
         return SimpleNamespace(returncode=state.returncode, stdout=state.output)
 
     monkeypatch.setattr(components.subprocess, "run", pip)
-    return state
+    monkeypatch.setattr(components, "_loaded", set())
+    monkeypatch.setattr(components, "_held", {})
+    yield state
+    _exit()
+
+
+def _exit() -> None:
+    """What the end of the process does."""
+    for fd in components._held.values():
+        os.close(fd)
+    components._held.clear()
+    components._loaded.clear()
+
+
+def _active_name() -> str:
+    target = components.active_dir()
+    assert target is not None
+    return target.name
+
+
+def _restart() -> None:
+    _exit()
+    components.activate()
+    components.clean_up()
+
+
+def _sets() -> set[str]:
+    """Every folder in the components folder, also the hidden ones."""
+    return {path.name for path in components.components_root().iterdir() if path.is_dir()}
+
+
+@contextmanager
+def _another_process(code: str, *args) -> Iterator[None]:
+    """Runs `code` in a child that stays until the block ends."""
+    child = subprocess.Popen(
+        [sys.executable, "-c", f"{code}\nprint('ready', flush=True)\nsys.stdin.read()", *args],
+        stdin=subprocess.PIPE,
+        stdout=subprocess.PIPE,
+        text=True,
+    )
+    try:
+        assert child.stdout is not None
+        assert child.stdout.readline().strip() == "ready"
+        yield
+    finally:
+        child.communicate("")
+
+
+USING_A_SET = """
+import sys
+from pathlib import Path
+from chronicler.core import components
+components.components_root = lambda: Path(sys.argv[1])
+components.activate()
+"""
 
 
 def _active() -> set[str]:
     target = components.active_dir()
     assert target is not None
-    return {path.stem for path in target.iterdir()}
+    return {path.stem for path in target.iterdir() if not path.name.startswith(".")}
 
 
 def test_installing_one_more_component_keeps_the_others(runtime):
@@ -224,21 +282,10 @@ def test_a_second_install_at_the_same_time_is_refused(runtime):
         "import os, sys\n"
         "from chronicler.core.file_lock import lock\n"
         "fd = os.open(sys.argv[1], os.O_RDWR | os.O_CREAT)\n"
-        "lock(fd)\n"
-        "print('locked', flush=True)\n"
-        "sys.stdin.read()\n"
+        "lock(fd)"
     )
-    holder = subprocess.Popen(
-        [sys.executable, "-c", code, str(root / components.LOCK_FILE_NAME)],
-        stdin=subprocess.PIPE,
-        stdout=subprocess.PIPE,
-        text=True,
-    )
-    try:
-        assert holder.stdout.readline().strip() == "locked"
+    with _another_process(code, str(root / components.LOCK_FILE_NAME)):
         refused = components.install(["server"])
-    finally:
-        holder.communicate("")
 
     assert not refused.ok
     assert "already" in refused.output
@@ -261,3 +308,191 @@ class TestPipOutput:
 
         assert runtime.options[0].get("stdout") is None
         assert runtime.options[0].get("creationflags", 0) == 0
+
+
+class TestRemoving:
+    """Ticket 105."""
+
+    def test_the_others_stay_installed(self, runtime):
+        components.install(["normalization", "recording", "server"])
+
+        assert components.remove(["recording"]).ok
+
+        assert components.installed() == ["normalization", "server"]
+        assert _active() == {"av", "numpy", "fastapi", "uvicorn", "python_multipart"}
+
+    def test_it_can_be_used_until_the_restart(self, runtime):
+        components.install(["recording", "server"])
+        components.remove(["recording"])
+
+        assert components.available() == ["recording", "server"]
+        assert components.removed_after_restart() == ["recording"]
+
+        _restart()
+        assert components.available() == ["server"]
+        assert components.removed_after_restart() == []
+
+    def test_removing_the_last_one(self, runtime):
+        components.install(["recording"])
+
+        assert components.remove(["recording"]).ok
+        assert components.installed() == []
+
+        _restart()
+        assert components.active_dir() is None
+        assert _sets() == set()
+
+    def test_transcription_and_normalization_are_removed_separately(self, runtime):
+        components.install(["transcription", "normalization"])
+
+        components.remove(["normalization"])
+        assert components.installed() == ["transcription"]
+        assert len(runtime.commands) == 1
+
+        components.install(["normalization"])
+        components.remove(["transcription"])
+        assert components.installed() == ["normalization"]
+        assert _active() == {"av", "numpy"}
+
+    def test_it_can_be_brought_back_without_a_download(self, runtime):
+        components.install(["recording", "server"])
+        components.remove(["recording"])
+        downloads = len(runtime.commands)
+
+        components.install(["recording"])
+
+        assert len(runtime.commands) == downloads
+        assert components.removed_after_restart() == []
+
+    def test_a_failure_leaves_everything_as_it_was(self, runtime):
+        components.install(["recording", "server"])
+        runtime.returncode, runtime.output = 1, "ERROR: No matching distribution"
+
+        result = components.remove(["recording"])
+
+        assert not result.ok
+        assert "No matching distribution" in result.output
+        assert components.installed() == ["recording", "server"]
+
+    def test_one_that_is_not_installed_is_refused(self, runtime):
+        components.install(["server"])
+
+        result = components.remove(["recording", "nonsense"])
+
+        assert not result.ok
+        assert "nonsense" in result.output and "recording" in result.output
+        assert components.installed() == ["server"]
+
+
+class TestCleaningUp:
+    """Ticket 105: every change left a full copy behind, up to 400 MB each."""
+
+    def _two_sets(self) -> tuple[str, str]:
+        components.install(["recording"])
+        old = _active_name()
+        components.install(["server"])
+        return old, _active_name()
+
+    def test_only_the_active_set_is_left_after_a_restart(self, runtime):
+        old, active = self._two_sets()
+        assert _sets() == {old, active}
+
+        _restart()
+
+        assert _sets() == {active}
+        assert components.installed() == ["recording", "server"]
+
+    def test_not_what_this_process_still_uses(self, runtime):
+        """It started with the old set, and may still have to load a module from it."""
+        old, active = self._two_sets()
+
+        components.clean_up()
+
+        assert _sets() == {old, active}
+
+    def test_not_what_another_process_uses(self, runtime):
+        components.install(["recording"])
+        old = _active_name()
+        with _another_process(USING_A_SET, str(components.components_root())):
+            components.install(["server"])
+            _restart()
+            assert old in _sets()
+
+        _restart()
+        assert _sets() == {_active_name()}
+
+    def test_what_an_interrupted_install_or_clean_up_left(self, runtime):
+        components.install(["recording"])
+        for name in (".staging-cp312-0123456789abcdef", ".old-cp312-0123456789abcdef"):
+            (components.components_root() / name / "av").mkdir(parents=True)
+
+        _restart()
+
+        assert _sets() == {_active_name()}
+
+    def test_nothing_else_in_the_folder(self, runtime):
+        components.install(["recording"])
+        (components.components_root() / "mine").mkdir()
+
+        _restart()
+
+        assert "mine" in _sets()
+
+    def test_an_interrupted_deletion_does_not_leave_half_a_set(self, runtime, monkeypatch):
+        """A set that is there is used as it is, so a half-deleted one must not have its name."""
+        old, _ = self._two_sets()
+        monkeypatch.setattr(components.shutil, "rmtree", lambda *args, **kwargs: None)
+
+        _restart()
+
+        assert old not in _sets()
+
+    def test_not_while_an_install_runs(self, runtime):
+        """Its staging folder looks like a leftover."""
+        components.install(["recording"])
+        staging = components.components_root() / ".staging-cp312-0123456789abcdef"
+        staging.mkdir()
+
+        with components._one_at_a_time():
+            _restart()
+
+        assert staging.is_dir()
+
+    def test_without_any_component_nothing_happens(self, runtime):
+        components.clean_up()
+
+        assert not components.components_root().exists()
+
+
+def test_a_set_that_was_replaced_while_starting_is_not_used(runtime, monkeypatch):
+    """Another process can change the set, and a third delete the old one, in between."""
+    components.install(["recording"])
+    old = components.active_dir()
+    components.install(["server"])
+    new = components.active_dir()
+    _exit()
+    sys.path[:] = [entry for entry in sys.path if entry not in (str(old), str(new))]
+    shutil.rmtree(old)
+    answers = [old]
+    real = components.active_dir
+    monkeypatch.setattr(components, "active_dir", lambda: answers.pop() if answers else real())
+
+    components.activate()
+
+    assert str(new) in sys.path
+    assert str(old) not in sys.path
+
+
+def test_a_folder_that_cannot_be_written_to_can_still_be_used(runtime, monkeypatch):
+    components.install(["recording"])
+    target = components.active_dir()
+    _exit()
+    sys.path.remove(str(target))
+
+    def refuse(*args, **kwargs):
+        raise PermissionError(13, "Permission denied")
+
+    monkeypatch.setattr(components.os, "open", refuse)
+    components.activate()
+
+    assert str(target) in sys.path

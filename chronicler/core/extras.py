@@ -142,7 +142,7 @@ def import_error(name: str) -> Exception | None:
         # Here, because that module needs this one.
         from chronicler.core import components
 
-        if name not in components.installed():
+        if name not in components.available():
             return ImportError(f"The {name} component is not installed")
     try:
         for module in get_extra(name).modules:

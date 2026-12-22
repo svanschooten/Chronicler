@@ -83,6 +83,15 @@ MESSAGES = {
             "waiting": "Wartet...",
             "installing": "Wird installiert...",
             "installed": "Installiert",
+            "removing": "Wird entfernt...",
+            "removed": "Nach einem Neustart entfernt",
+            "remove": "Entfernen",
+            "undo": "Rückgängig",
+            "remove_title": "{name} entfernen?",
+            "remove_confirm": (
+                "Funktioniert weiter, bis Chronicler neu startet. "
+                "Eine erneute Installation ist jederzeit möglich."
+            ),
             "by_hand": (
                 "Chronicler kann in dieser Python-Umgebung keine Pakete installieren. In "
                 "einem Terminal:"
@@ -432,6 +441,11 @@ MESSAGES = {
         "installed": "{name} ist einsatzbereit",
         "install_failed": (
             "{name} konnte nicht installiert werden: {error}\n"
+            "Der vollständige Grund steht in den Einstellungen unter Optionale Komponenten."
+        ),
+        "removed": "{name} ist weg, sobald Chronicler neu startet",
+        "remove_failed": (
+            "{name} konnte nicht entfernt werden: {error}\n"
             "Der vollständige Grund steht in den Einstellungen unter Optionale Komponenten."
         ),
         "system_library": (

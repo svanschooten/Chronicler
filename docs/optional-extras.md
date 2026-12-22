@@ -134,6 +134,10 @@ goes on when the page is left, and the page shows it again on return. One runs a
 the others wait. Afterwards the app asks the service layer again what it can do, so the
 buttons change without a restart. A failure keeps its reason on the row.
 
+- In a release an installed component has a **Remove** button. It always asks first. The row
+  then says "Removed after a restart", and until then **Undo** brings it back. See
+  [runtime-build.md](runtime-build.md#removing). In a checkout there is no such button: the
+  packages are in the user's own Python environment.
 - Both kinds of install go through `extras.install()`: a component in a release, pip in a
   checkout. Where `is_installable()` is False the row shows the pip command instead.
 - A thin client lists only recording. The rest runs on the server.

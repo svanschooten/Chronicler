@@ -1,5 +1,5 @@
 """
-Installing optional components in the background. See docs/optional-extras.md.
+Installing and removing optional components in the background. See docs/optional-extras.md.
 
 The app holds this, not the settings page: an install goes on when the page is left, and the
 page shows it again on return.
@@ -7,11 +7,11 @@ page shows it again on return.
 
 import asyncio
 import logging
-from collections.abc import Awaitable, Callable, Hashable, Sequence
+from collections.abc import Awaitable, Callable, Coroutine, Hashable, Sequence
 from dataclasses import dataclass
 from enum import Enum, auto
 
-from chronicler.core import extras
+from chronicler.core import components, extras
 from chronicler.core.config import Mode, Settings
 from chronicler.i18n import t
 
@@ -27,13 +27,16 @@ class State(Enum):
     WAITING = auto()
     INSTALLING = auto()
     INSTALLED = auto()
+    REMOVING = auto()
+    REMOVED = auto()
+    """Still works in this process, and is gone after a restart."""
 
 
 @dataclass(frozen=True)
 class Status:
     state: State
     error: str = ""
-    """Why the last install failed."""
+    """Why the last install or removal failed."""
     lacks_library: bool = False
     """Whether the system library it also needs is missing, which the app cannot install."""
 
@@ -46,9 +49,14 @@ def listed_components(settings: Settings) -> tuple[str, ...]:
 
 def _probe(name: str) -> Status:
     """A real import, which can take seconds. Anything but an ImportError means it is there."""
-    missing = isinstance(extras.import_error(name), ImportError)
+    if isinstance(extras.import_error(name), ImportError):
+        state = State.MISSING
+    elif name in components.removed_after_restart():
+        state = State.REMOVED
+    else:
+        state = State.INSTALLED
     return Status(
-        State.MISSING if missing else State.INSTALLED,
+        state,
         lacks_library=extras.lacks_system_library(name),
     )
 
@@ -86,14 +94,23 @@ class ComponentInstalls:
             found = await asyncio.to_thread(_probe, name)
             # An install that ran in the meantime knows better.
             if name not in self._tasks and self._statuses[name] is before:
-                error = before.error if found.state is State.MISSING else ""
+                error = before.error if found.state is before.state else ""
                 self._set(name, Status(found.state, error, found.lacks_library))
 
     def start(self, name: str) -> asyncio.Task[None]:
-        """Installs `name` in the background, after the ones that were started before it."""
+        """Installs `name` in the background, after what was started before it."""
+        return self._run(name, self._install)
+
+    def remove(self, name: str) -> asyncio.Task[None]:
+        """Removes `name` in the background, after what was started before it."""
+        return self._run(name, self._remove)
+
+    def _run(
+        self, name: str, work: Callable[[str], Coroutine[None, None, None]]
+    ) -> asyncio.Task[None]:
         if name not in self._tasks:
             self._set(name, Status(State.WAITING))
-            task = asyncio.create_task(self._install(name))
+            task = asyncio.create_task(work(name))
             self._tasks[name] = task
             task.add_done_callback(lambda _task: self._tasks.pop(name))
         return self._tasks[name]
@@ -149,14 +166,36 @@ class ComponentInstalls:
         label = t(f"extras.names.{name}")
         if found.state is State.MISSING:
             self._set(name, Status(State.MISSING, result.output, found.lacks_library))
-            # The last line is where pip gives its reason. The settings page shows all of it.
-            reason = (result.output.strip().splitlines() or [""])[-1]
-            self.notify(t("extras.install_failed", name=label, error=reason))
+            self._notify_failure("extras.install_failed", label, result.output)
             return
         self._set(name, found)
         # Installed, but not usable yet: the system library it needs is missing.
         self.notify(t("extras.installed", name=label) if result.ok else result.output)
         await self.on_installed()
+
+    async def _remove(self, name: str) -> None:
+        async with self._one_at_a_time:
+            self._set(name, Status(State.REMOVING))
+            try:
+                result = await asyncio.to_thread(components.remove, [name])
+            except Exception as error:
+                logger.exception(f"Removing {name} failed")
+                result = extras.InstallResult(ok=False, output=str(error))
+            found = await asyncio.to_thread(_probe, name)
+
+        label = t(f"extras.names.{name}")
+        if not result.ok:
+            self._set(name, Status(found.state, result.output, found.lacks_library))
+            self._notify_failure("extras.remove_failed", label, result.output)
+            return
+        self._set(name, found)
+        if found.state is State.REMOVED:
+            self.notify(t("extras.removed", name=label))
+
+    def _notify_failure(self, key: str, label: str, output: str) -> None:
+        # The last line is where pip gives its reason. The settings page shows all of it.
+        reason = (output.strip().splitlines() or [""])[-1]
+        self.notify(t(key, name=label, error=reason))
 
     def _set(self, name: str, status: Status) -> None:
         self._statuses[name] = status

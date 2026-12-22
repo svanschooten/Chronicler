@@ -1,5 +1,5 @@
 """
-The optional features of a release: finding, installing and activating them.
+The optional features of a release: finding, installing, removing and activating them.
 
 A set of components is one folder of packages, named after a hash of the locks it came from.
 Only one is active. See docs/runtime-build.md.
@@ -14,24 +14,36 @@ import re
 import shutil
 import subprocess
 import sys
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from pathlib import Path
 
 import platformdirs
 
 from chronicler.core.extras import COMPONENT_LOCKS, EXTRAS, InstallResult, is_component, tail
-from chronicler.core.file_lock import HELD_ELSEWHERE, lock, unlock
+from chronicler.core.file_lock import HELD_ELSEWHERE, lock, lock_shared, unlock
 
 logger = logging.getLogger(__name__)
 
 ACTIVE_FILE_NAME = "active"
 RECORD_FILE_NAME = "installed.json"
 LOCK_FILE_NAME = ".install.lock"
+IN_USE_FILE_NAME = ".in-use"
+"""Inside a set. Every process that uses the set keeps it open, with a shared lock."""
+
+STAGING_PREFIX = ".staging-"
+OLD_PREFIX = ".old-"
+_SET_NAME = re.compile(r"cp\d+-[0-9a-f]{16}")
+
+_loaded: set[str] = set()
+"""The components this process can import. A removed one stays here until the restart."""
+
+_held: dict[Path, int] = {}
+"""The open `.in-use` file of each set this process uses."""
 
 
-class _InstallRunningError(Exception):
-    """Another install is running, in this process or another one."""
+class _ChangeRunningError(Exception):
+    """Another install or removal is running, in this process or another one."""
 
 
 def components_root() -> Path:
@@ -59,11 +71,40 @@ def active_dir() -> Path | None:
 
 
 def activate() -> None:
-    """Puts the active set on the import path, last: the runtime's own packages always win."""
+    """
+    Puts the active set on the import path, last: the runtime's own packages always win. It is
+    marked as in use, so that no other process deletes it.
+    """
     target = active_dir()
-    if target is not None and str(target) not in sys.path:
+    while target is not None and not _hold(target) and (now := active_dir()) != target:
+        # Replaced, and maybe deleted, between reading the name and marking it.
+        target = now
+    if target is None:
+        return
+    _loaded.update(installed())
+    if str(target) not in sys.path:
         sys.path.append(str(target))
         importlib.invalidate_caches()
+
+
+def _hold(target: Path) -> bool:
+    """Marks a set as in use by this process, until it ends. False when that did not work."""
+    if target in _held:
+        return True
+    try:
+        fd = os.open(target / IN_USE_FILE_NAME, os.O_RDWR | os.O_CREAT, 0o644)
+    except OSError as error:
+        logger.debug(f"Could not mark {target} as in use: {error}")
+        return False
+    try:
+        lock_shared(fd)
+    except OSError as error:
+        logger.debug(f"Could not mark {target} as in use: {error}")
+    if active_dir() != target:
+        os.close(fd)
+        return False
+    _held[target] = fd
+    return True
 
 
 def installed() -> list[str]:
@@ -78,6 +119,16 @@ def installed() -> list[str]:
     if names is None:
         names = _found_by_modules(target)
     return sorted(name for name in names if name in EXTRAS and is_component(name))
+
+
+def available() -> list[str]:
+    """The components that work in this process: also one that was removed since it started."""
+    return sorted({*installed(), *_loaded})
+
+
+def removed_after_restart() -> list[str]:
+    """The removed components that this process still has: loaded code cannot be unloaded."""
+    return sorted(_loaded.difference(installed()))
 
 
 def _recorded(target: Path) -> list[str] | None:
@@ -137,27 +188,105 @@ def install(names: Iterable[str], show_output: bool = False) -> InstallResult:
     unknown = sorted(name for name in wanted if not is_component(name))
     if unknown:
         return InstallResult(ok=False, output=f"unknown component(s): {', '.join(unknown)}")
+    result = _change(lambda: _switch_to(sorted({*wanted, *installed()}), show_output))
+    if result.ok:
+        activate()
+    return result
+
+
+def remove(names: Iterable[str], show_output: bool = False) -> InstallResult:
+    """
+    Makes a set of the components that are left and makes that the active one. A process that
+    runs keeps what it has until it is started again. `clean_up()` deletes the old set.
+    """
+    unwanted = set(names)
+
+    def change() -> InstallResult:
+        now = installed()
+        absent = sorted(unwanted.difference(now))
+        if absent:
+            return InstallResult(ok=False, output=f"not installed: {', '.join(absent)}")
+        return _switch_to([name for name in now if name not in unwanted], show_output)
+
+    return _change(change)
+
+
+def _change(change: Callable[[], InstallResult]) -> InstallResult:
     try:
         components_root().mkdir(parents=True, exist_ok=True)
         with _one_at_a_time():
-            result = _install(sorted({*wanted, *installed()}), show_output)
-        if result.ok:
-            activate()
-        return result
-    except _InstallRunningError:
-        return InstallResult(ok=False, output="Components are already being installed.")
+            return change()
+    except _ChangeRunningError:
+        return InstallResult(
+            ok=False, output="Components are already being installed or removed. Try again later."
+        )
     except (OSError, subprocess.SubprocessError) as error:
-        logger.warning("Installing components failed", exc_info=True)
+        logger.warning("Changing the components failed", exc_info=True)
         return InstallResult(ok=False, output=str(error))
 
 
-def _install(names: list[str], show_output: bool) -> InstallResult:
+def clean_up() -> None:
+    """
+    Deletes the sets that are not active, and what an interrupted install or clean-up left. A
+    set that another running Chronicler uses stays: it may still load a module from it.
+
+    A set is renamed before it is deleted. One that is there is used as it is, so an
+    interrupted deletion must not leave half of one under its own name.
+    """
     root = components_root()
+    if not root.is_dir():
+        return
+    try:
+        with _one_at_a_time():
+            active = active_dir()
+            for path in list(root.iterdir()):
+                if path.name.startswith(STAGING_PREFIX):
+                    _rename_old(path)
+                elif _SET_NAME.fullmatch(path.name) and path.is_dir() and path != active:
+                    _retire(path)
+        # Can take a while, so an install does not have to wait for it.
+        for path in list(root.iterdir()):
+            if path.name.startswith(OLD_PREFIX):
+                shutil.rmtree(path, ignore_errors=True)
+    except _ChangeRunningError:
+        logger.debug("Not cleaning up the components: they are being changed")
+    except OSError as error:
+        logger.warning(f"Could not clean up the components: {error}")
+
+
+def _retire(target: Path) -> None:
+    """Puts a set away to be deleted, unless a process uses it."""
+    try:
+        if sys.platform == "win32":
+            # Refused while a process has a file in it open.
+            _rename_old(target)
+        else:
+            fd = os.open(target / IN_USE_FILE_NAME, os.O_RDWR | os.O_CREAT, 0o644)
+            try:
+                lock(fd)
+                _rename_old(target)
+            finally:
+                os.close(fd)
+        logger.info(f"Deleting components that are no longer used: {target.name}")
+    except OSError as error:
+        logger.debug(f"Keeping {target.name}: {error}")
+
+
+def _rename_old(path: Path) -> None:
+    path.rename(path.with_name(f"{OLD_PREFIX}{path.name}-{os.getpid()}"))
+
+
+def _switch_to(names: list[str], show_output: bool) -> InstallResult:
+    """Makes a set of exactly `names` the active one, installing it if it is not there."""
+    root = components_root()
+    if not names:
+        (root / ACTIVE_FILE_NAME).unlink(missing_ok=True)
+        return InstallResult(ok=True, output="no components are installed")
     # Earlier versions named the set after every component; one that is there is still good.
     needed = names if (root / set_key(names)).is_dir() else _without_covered(names)
     final = root / set_key(needed)
     if not final.is_dir():
-        staging = root / f".staging-{final.name}"
+        staging = root / f"{STAGING_PREFIX}{final.name}"
         shutil.rmtree(staging, ignore_errors=True)
         returncode, output = _pip_install(needed, staging, show_output)
         if returncode != 0:
@@ -223,7 +352,7 @@ def _one_at_a_time() -> Iterator[None]:
             lock(fd)
         except OSError as error:
             if error.errno in HELD_ELSEWHERE:
-                raise _InstallRunningError from error
+                raise _ChangeRunningError from error
             raise
         try:
             yield

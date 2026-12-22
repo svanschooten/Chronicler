@@ -80,6 +80,15 @@ MESSAGES = {
             "waiting": "Waiting...",
             "installing": "Installing...",
             "installed": "Installed",
+            "removing": "Removing...",
+            "removed": "Removed after a restart",
+            "remove": "Remove",
+            "undo": "Undo",
+            "remove_title": "Remove {name}?",
+            "remove_confirm": (
+                "It keeps working until Chronicler starts again. "
+                "You can install it again at any time."
+            ),
             "by_hand": (
                 "Chronicler cannot install packages in this Python environment. In a terminal:"
             ),
@@ -414,6 +423,11 @@ MESSAGES = {
         "installed": "{name} is ready to use",
         "install_failed": (
             "Could not install {name}: {error}\n"
+            "The full reason is in Settings, under Optional components."
+        ),
+        "removed": "{name} is gone when Chronicler starts again",
+        "remove_failed": (
+            "Could not remove {name}: {error}\n"
             "The full reason is in Settings, under Optional components."
         ),
         "system_library": (

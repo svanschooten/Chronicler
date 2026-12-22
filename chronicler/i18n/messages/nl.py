@@ -81,6 +81,15 @@ MESSAGES = {
             "waiting": "Wacht...",
             "installing": "Installeren...",
             "installed": "Geïnstalleerd",
+            "removing": "Verwijderen...",
+            "removed": "Verwijderd na een herstart",
+            "remove": "Verwijderen",
+            "undo": "Ongedaan maken",
+            "remove_title": "{name} verwijderen?",
+            "remove_confirm": (
+                "Het blijft werken tot Chronicler opnieuw start. "
+                "Je kunt het altijd weer installeren."
+            ),
             "by_hand": (
                 "Chronicler kan in deze Python-omgeving geen pakketten installeren. In een "
                 "terminal:"
@@ -422,6 +431,11 @@ MESSAGES = {
         "installed": "{name} is klaar voor gebruik",
         "install_failed": (
             "{name} kon niet worden geïnstalleerd: {error}\n"
+            "De volledige reden staat in Instellingen, onder Optionele onderdelen."
+        ),
+        "removed": "{name} is weg zodra Chronicler opnieuw start",
+        "remove_failed": (
+            "{name} kon niet worden verwijderd: {error}\n"
             "De volledige reden staat in Instellingen, onder Optionele onderdelen."
         ),
         "system_library": (

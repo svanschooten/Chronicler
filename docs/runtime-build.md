@@ -98,6 +98,7 @@ line, a thin layer in `scripts/runtime/launcher.py`:
 
 ```bash
 ./Chronicler components install transcription normalization recording server
+./Chronicler components remove server
 ./Chronicler components where
 ```
 
@@ -121,8 +122,32 @@ A set from a version without that record (1.2.4 and earlier), or a record about 
 is read by the modules each component is for. There transcription counts as having
 normalization too.
 
-There is no command to remove one. Delete the `components` folder
-([where it lives](#where-it-lives-on-disk)) and install the ones to keep.
+### Removing
+
+`components remove` and the settings page make a set of the components that are left and make
+that the active one. When that fails, the old set stays active. Making it can download
+packages again, when pip's own cache no longer has them.
+
+A process that runs keeps the set it started with, since loaded code cannot be unloaded. There
+`components.available()` still has the removed component, and it works until the restart.
+Installing it again before then downloads nothing.
+
+Transcription and normalization are removed separately. Removing normalization next to
+transcription frees no space, because transcription needs the same packages.
+
+### Cleaning up
+
+Every set is a full copy, up to about 400 MB. At startup the launcher runs
+`components.clean_up()` in the background. It deletes the sets that are not active, and what an
+interrupted install or clean-up left.
+
+- A set that another Chronicler uses stays, such as that of a server on the same machine. Each
+  process keeps the `.in-use` file in its set open with a shared lock. On Windows the open file
+  is enough: it keeps the folder from being renamed. 1.2.4 does not do this yet, so restart a
+  1.2.4 that is still running after an update.
+- A set is renamed before it is deleted. A set that is there is used as it is, so an
+  interrupted deletion must not leave half of one under its own name.
+- Nothing is cleaned up while an install runs.
 
 The set of requested components is installed with pip `--target` into a staging directory
 named after a hash of their locks, and only renamed into place when pip succeeded - so a

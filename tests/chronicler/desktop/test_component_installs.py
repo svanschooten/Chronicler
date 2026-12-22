@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
-from chronicler.core import extras
+from chronicler.core import components, extras
 from chronicler.core.config import Mode, Settings
 from chronicler.core.extras import InstallResult
 from chronicler.desktop.component_installs import ComponentInstalls, State
@@ -22,6 +22,8 @@ class Machine:
         self.order: list[str] = []
         self.running = 0
         self.most_at_once = 0
+        self.removed: set[str] = set()
+        self.remove_result = InstallResult(ok=True, output="")
 
     def import_error(self, name):
         return self.errors.get(name, ImportError("no module"))
@@ -36,7 +38,15 @@ class Machine:
         result = self.results.get(name, InstallResult(ok=True, output=""))
         if result.ok:
             self.errors[name] = None
+            self.removed.discard(name)
         return result
+
+    def remove(self, names):
+        """As in a release: what this process loaded goes on until the restart."""
+        self.order += [f"remove {name}" for name in names]
+        if self.remove_result.ok:
+            self.removed.update(names)
+        return self.remove_result
 
 
 @pytest.fixture
@@ -44,6 +54,8 @@ def machine(monkeypatch):
     machine = Machine()
     monkeypatch.setattr(extras, "import_error", machine.import_error)
     monkeypatch.setattr(extras, "install", machine.install)
+    monkeypatch.setattr(components, "remove", machine.remove)
+    monkeypatch.setattr(components, "removed_after_restart", lambda: sorted(machine.removed))
     monkeypatch.setattr(extras, "lacks_system_library", lambda name: False)
     monkeypatch.setattr(extras, "is_installable", lambda name: True)
     return machine
@@ -312,3 +324,73 @@ class TestInstallingOnAClick:
         await asyncio.gather(click, return_exceptions=True)
         machine.gates["server"].set()
         await _until(lambda: installs.status("server").state is State.INSTALLED)
+
+
+class TestRemoving:
+    """Ticket 105."""
+
+    @pytest.fixture
+    def installed(self, machine):
+        machine.errors["server"] = None
+        machine.errors["recording"] = None
+        return machine
+
+    @pytest.mark.asyncio
+    async def test_it_is_gone_after_a_restart(self, installed):
+        installs = _installs("server")
+        await installs.check()
+        seen = []
+        installs.listen(lambda: seen.append(installs.status("server").state))
+
+        await installs.remove("server")
+
+        assert seen == [State.WAITING, State.REMOVING, State.REMOVED]
+        assert "Server" in _told(installs)[-1]
+        await installs.check()
+        assert installs.status("server").state is State.REMOVED
+
+    @pytest.mark.asyncio
+    async def test_it_can_be_brought_back(self, installed):
+        installs = _installs("server")
+        await installs.remove("server")
+
+        await installs.start("server")
+
+        assert installs.status("server").state is State.INSTALLED
+
+    @pytest.mark.asyncio
+    async def test_a_failure_says_why_and_it_stays_installed(self, installed):
+        installed.remove_result = InstallResult(ok=False, output="No space left on device")
+        installs = _installs("server")
+
+        await installs.remove("server")
+        await installs.check()
+
+        assert installs.status("server").state is State.INSTALLED
+        assert installs.status("server").error == "No space left on device"
+        assert "No space left on device" in _told(installs)[-1]
+
+    @pytest.mark.asyncio
+    async def test_it_waits_for_an_install(self, installed):
+        installed.errors["server"] = ImportError("no module")
+        installed.gates["server"] = threading.Event()
+        installs = _installs("server", "recording")
+        first, second = installs.start("server"), installs.remove("recording")
+        await _until(lambda: installed.order == ["server"])
+
+        assert installs.status("recording").state is State.WAITING
+        installed.gates["server"].set()
+        await asyncio.gather(first, second)
+
+        assert installed.order == ["server", "remove recording"]
+
+    @pytest.mark.asyncio
+    async def test_one_this_process_never_loaded_is_gone_at_once(self, installed):
+        """Installed from a terminal while the app was running."""
+        installed.errors["server"] = ImportError("no module")
+        installs = _installs("server")
+
+        await installs.remove("server")
+
+        assert installs.status("server").state is State.MISSING
+        assert installs.status("server").error == ""

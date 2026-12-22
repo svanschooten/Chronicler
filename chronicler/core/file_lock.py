@@ -1,6 +1,6 @@
 """
-An OS-level lock on an open file, for one process at a time. The OS releases it when the
-process dies, however it dies.
+An OS-level lock on an open file, for one process at a time or shared by several that only
+keep others from locking it alone. The OS releases it when the process dies, however it dies.
 """
 
 import errno
@@ -17,6 +17,9 @@ if sys.platform == "win32":
         os.lseek(fd, 0, os.SEEK_SET)
         msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
 
+    def lock_shared(fd: int) -> None:
+        """Windows has no shared lock here. An open file already keeps its folder in place."""
+
     def unlock(fd: int) -> None:
         os.lseek(fd, 0, os.SEEK_SET)
         msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
@@ -30,6 +33,9 @@ else:
 
     def lock(fd: int) -> None:
         fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+
+    def lock_shared(fd: int) -> None:
+        fcntl.flock(fd, fcntl.LOCK_SH | fcntl.LOCK_NB)
 
     def unlock(fd: int) -> None:
         fcntl.flock(fd, fcntl.LOCK_UN)

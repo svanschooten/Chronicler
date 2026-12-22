@@ -1,4 +1,4 @@
-"""The optional components on the settings page: what is installed, and a button to add it."""
+"""The optional components on the settings page: what is installed, and buttons to change it."""
 
 from collections.abc import Callable
 
@@ -43,9 +43,7 @@ class ComponentList(ft.Column):
 
         action: ft.Control
         if status.state is not State.MISSING:
-            action = ft.Text(
-                t(f"settings.extras.{status.state.name.lower()}"), color=self.colors.muted
-            )
+            action = self._state(name, status.state)
         elif extras.is_installable(name):
             action = ft.FilledButton(t("extras.install"), data=name, on_click=self._install_clicked)
         else:
@@ -61,6 +59,20 @@ class ComponentList(ft.Column):
             description_control=ft.Column(details, spacing=2),
         )
 
+    def _state(self, name: str, state: State) -> ft.Row:
+        shown: list[ft.Control] = [
+            ft.Text(t(f"settings.extras.{state.name.lower()}"), color=self.colors.muted)
+        ]
+        if state is State.INSTALLED and extras.is_component(name):
+            shown.append(
+                ft.TextButton(t("settings.extras.remove"), data=name, on_click=self._remove_clicked)
+            )
+        if state is State.REMOVED:
+            shown.append(
+                ft.TextButton(t("settings.extras.undo"), data=name, on_click=self._undo_clicked)
+            )
+        return ft.Row(shown, tight=True)
+
     def _command(self, intro: str, command: str) -> ft.Column:
         return ft.Column(
             [
@@ -72,10 +84,20 @@ class ComponentList(ft.Column):
 
     async def _install_clicked(self, e) -> None:
         name = e.control.data
-        if self.settings.extras.auto_install or await self._confirmed(name):
+        if self.settings.extras.auto_install or await self._install_confirmed(name):
             self.installs.start(name)
 
-    async def _confirmed(self, name: str) -> bool:
+    async def _remove_clicked(self, e) -> None:
+        name = e.control.data
+        title = t("settings.extras.remove_title", name=t(f"extras.names.{name}"))
+        body: list[ft.Control] = [ft.Text(t("settings.extras.remove_confirm"))]
+        if await self._confirmed(title, body, t("common.cancel"), t("settings.extras.remove")):
+            self.installs.remove(name)
+
+    async def _undo_clicked(self, e) -> None:
+        self.installs.start(e.control.data)
+
+    async def _install_confirmed(self, name: str) -> bool:
         body: list[ft.Control] = [
             ft.Text(t("settings.extras.confirm", size=extras.download_estimate(name)))
         ]
@@ -83,13 +105,17 @@ class ComponentList(ft.Column):
             note = extras.get_extra(name).note
             body.append(ft.Text(note, size=12, color=self.colors.muted))
 
+        title = t("settings.extras.confirm_title", name=t(f"extras.names.{name}"))
+        return await self._confirmed(title, body, t("extras.not_now"), t("extras.install"))
+
+    async def _confirmed(self, title: str, body: list[ft.Control], no: str, yes: str) -> bool:
         def build(on_choice) -> ft.AlertDialog:
             return ft.AlertDialog(
-                title=ft.Text(t("settings.extras.confirm_title", name=t(f"extras.names.{name}"))),
+                title=ft.Text(title),
                 content=ft.Column(body, tight=True, width=440),
                 actions=[
-                    ft.TextButton(t("extras.not_now"), on_click=on_choice(lambda: False)),
-                    ft.FilledButton(t("extras.install"), on_click=on_choice(lambda: True)),
+                    ft.TextButton(no, on_click=on_choice(lambda: False)),
+                    ft.FilledButton(yes, on_click=on_choice(lambda: True)),
                 ],
             )
 
