@@ -7,6 +7,7 @@ import pytest
 import pytest_asyncio
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker, create_async_engine
 
+from chronicler.core import extras
 from chronicler.core.config import CONFIG_FILE_ENV_VAR, get_settings
 from chronicler.core.database import Base
 from chronicler.core.database_manager import DatabaseManager
@@ -25,6 +26,12 @@ def mock_flet_app(monkeypatch):
     monkeypatch.setattr(flet, "app", MagicMock())
     if hasattr(flet, "run"):
         monkeypatch.setattr(flet, "run", MagicMock())
+
+
+@pytest.fixture(autouse=True)
+def messages_for_a_terminal(monkeypatch):
+    """Starting the desktop makes messages refer to its settings page, for the whole process."""
+    monkeypatch.setattr(extras, "refers_to_settings", False)
 
 
 @pytest_asyncio.fixture

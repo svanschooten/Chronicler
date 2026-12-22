@@ -412,20 +412,17 @@ MESSAGES = {
         "plaintext_title": "Transcript exporteren als platte tekst",
     },
     "extras": {
-        "title": "Extra onderdeel nodig",
-        "message": (
-            "{purpose} heeft een onderdeel nodig dat nog niet is geïnstalleerd: "
-            "{requirement} ({size} download). Nu installeren?"
+        "not_installed": (
+            "{name} is niet geïnstalleerd. Je kunt dit installeren in Instellingen, "
+            "onder Optionele onderdelen."
         ),
-        "remember": "Optionele onderdelen zonder vragen installeren",
         "not_now": "Niet nu",
         "install": "Installeren",
         "installing": "{name} wordt geïnstalleerd ({size})...",
         "installed": "{name} is klaar voor gebruik",
-        "failed": "Kan {name} niet installeren: {error}",
         "install_failed": (
-            "{name} kon niet worden geïnstalleerd. De reden staat in Instellingen, "
-            "onder Optionele onderdelen."
+            "{name} kon niet worden geïnstalleerd: {error}\n"
+            "De volledige reden staat in Instellingen, onder Optionele onderdelen."
         ),
         "system_library": (
             "Opnemen heeft ook PortAudio nodig, en dat kan Chronicler niet installeren. "
@@ -446,8 +443,6 @@ MESSAGES = {
         },
         "notes": {
             "transcription": "Het Whisper-model wordt apart gedownload bij het eerste gebruik.",
-            "llm": "Alleen nodig voor lokale modellen; een externe gateway niet.",
-            "recording": "sounddevice is een koppeling, geen pakket: PortAudio is nodig.",
         },
     },
     "wizard": {

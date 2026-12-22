@@ -7,7 +7,7 @@ page shows it again on return.
 
 import asyncio
 import logging
-from collections.abc import Awaitable, Callable, Sequence
+from collections.abc import Awaitable, Callable, Hashable, Sequence
 from dataclasses import dataclass
 from enum import Enum, auto
 
@@ -17,7 +17,6 @@ from chronicler.i18n import t
 
 logger = logging.getLogger(__name__)
 
-LOCAL_COMPONENTS = ("transcription", "normalization", "recording", "server")
 THIN_CLIENT_COMPONENTS = ("recording",)
 """The rest runs on the server, which has its own components."""
 
@@ -42,7 +41,7 @@ class Status:
 def listed_components(settings: Settings) -> tuple[str, ...]:
     if settings.desktop_mode is Mode.THIN_CLIENT:
         return THIN_CLIENT_COMPONENTS
-    return LOCAL_COMPONENTS
+    return extras.SETTINGS_COMPONENTS
 
 
 def _probe(name: str) -> Status:
@@ -57,10 +56,12 @@ def _probe(name: str) -> Status:
 class ComponentInstalls:
     def __init__(
         self,
+        settings: Settings,
         names: Sequence[str],
         on_installed: Callable[[], Awaitable[None]],
         notify: Callable[[str], None],
     ):
+        self.settings = settings
         self.names = tuple(names)
         self.on_installed = on_installed
         self.notify = notify
@@ -68,6 +69,7 @@ class ComponentInstalls:
         self._tasks: dict[str, asyncio.Task[None]] = {}
         self._one_at_a_time = asyncio.Lock()
         self._listeners: list[Callable[[], None]] = []
+        self._waiting_clicks: set[Hashable] = set()
 
     def status(self, name: str) -> Status:
         return self._statuses[name]
@@ -96,6 +98,44 @@ class ComponentInstalls:
             task.add_done_callback(lambda _task: self._tasks.pop(name))
         return self._tasks[name]
 
+    def installs_on_click(self, name: str) -> bool:
+        """
+        Whether a control that needs the missing `name` works all the same, because a click
+        installs it. Otherwise the control is greyed out.
+        """
+        return (
+            self.settings.extras.auto_install
+            and name in self.names
+            and extras.is_installable(name)
+            and not extras.lacks_system_library(name)
+        )
+
+    async def ensure(self, name: str, key: Hashable | None = None) -> bool:
+        """
+        Whether what was clicked can go on: `name` is there, or it is now. Says why not.
+
+        `key` stands for the button. A second click on it during the install returns False
+        without a message, or its action would run twice afterwards.
+        """
+        error = await asyncio.to_thread(extras.import_error, name)
+        if error is None:
+            return True
+        if not isinstance(error, ImportError) or not self.installs_on_click(name):
+            self.notify(extras.unavailable_message(name, error))
+            return False
+        if key is not None and key in self._waiting_clicks:
+            return False
+
+        self._waiting_clicks.add(key)
+        try:
+            label = t(f"extras.names.{name}")
+            self.notify(t("extras.installing", name=label, size=extras.download_estimate(name)))
+            # The install goes on when the click does not.
+            await asyncio.shield(self.start(name))
+        finally:
+            self._waiting_clicks.discard(key)
+        return await asyncio.to_thread(extras.is_available, name)
+
     async def _install(self, name: str) -> None:
         async with self._one_at_a_time:
             self._set(name, Status(State.INSTALLING))
@@ -109,7 +149,9 @@ class ComponentInstalls:
         label = t(f"extras.names.{name}")
         if found.state is State.MISSING:
             self._set(name, Status(State.MISSING, result.output, found.lacks_library))
-            self.notify(t("extras.install_failed", name=label))
+            # The last line is where pip gives its reason. The settings page shows all of it.
+            reason = (result.output.strip().splitlines() or [""])[-1]
+            self.notify(t("extras.install_failed", name=label, error=reason))
             return
         self._set(name, found)
         # Installed, but not usable yet: the system library it needs is missing.

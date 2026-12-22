@@ -75,7 +75,6 @@ EXTRAS: dict[str, Extra] = {
         modules=("llama_cpp",),
         requirements=("llama-cpp-python>=0.3,<1",),
         download_mb=30,
-        has_note=True,
     ),
     "recording": Extra(
         name="recording",
@@ -84,7 +83,6 @@ EXTRAS: dict[str, Extra] = {
         download_mb=1,
         system_packages=("libportaudio2",),
         system_library="portaudio",
-        has_note=True,
         apt_hint="sudo apt install libportaudio2",
     ),
     "server": Extra(
@@ -98,6 +96,16 @@ EXTRAS: dict[str, Extra] = {
         download_mb=10,
     ),
 }
+
+
+SETTINGS_COMPONENTS = ("transcription", "normalization", "recording", "server")
+"""What the settings page can install. `llm` has no wheels to install."""
+
+refers_to_settings = False
+"""
+Whether messages refer to the settings page. The desktop turns it on when it starts; a server
+and the command line have no such page, so there they name a command.
+"""
 
 
 @dataclass(frozen=True)
@@ -160,6 +168,11 @@ def missing_message(name: str, error: BaseException | None = None) -> str:
             f"({extra.apt_hint})."
         )
 
+    if refers_to_settings and name in SETTINGS_COMPONENTS:
+        if error is None or isinstance(error, ImportError):
+            return _not_installed(name)
+        return _not_possible(name, error)
+
     if is_embedded_runtime():
         if not is_component(name):
             return f"{extra.purpose} is not included in this build of Chronicler."
@@ -180,16 +193,29 @@ def missing_message(name: str, error: BaseException | None = None) -> str:
     return message
 
 
-def unavailable_message(name: str) -> str:
+def _not_installed(name: str) -> str:
+    return t("extras.not_installed", name=t(f"extras.names.{name}"))
+
+
+def _not_possible(name: str, error: BaseException) -> str:
+    return f"{get_extra(name).purpose} is not possible here: {error}"
+
+
+def unavailable_message(name: str, error: BaseException | None = None) -> str:
     """
-    Why `name` does not work on this machine, for a button that is greyed out. A disabled
-    button cannot be clicked, so its tooltip is the only place to say what to do.
+    Why `name` does not work on this machine, for a control that is greyed out: that cannot be
+    clicked, so its tooltip is the only place to say what to do. `error` is what
+    `import_error()` returned; without it the component is simply not there.
     """
-    error = import_error(name)
-    if error is None or isinstance(error, (ImportError, OSError)):
+    if error is None or isinstance(error, ImportError):
+        message = _not_installed(name)
+        if lacks_system_library(name):
+            message += f" {t('extras.system_library')} {get_extra(name).apt_hint}"
+        return message
+    if isinstance(error, OSError):
         return missing_message(name, error)
     # Installed, and its library too: PortAudio without a sound server, for one.
-    return f"{get_extra(name).purpose} is not possible here: {error}"
+    return _not_possible(name, error)
 
 
 def is_embedded_runtime() -> bool:
@@ -239,17 +265,6 @@ def lacks_system_library(name: str) -> bool:
     )
 
 
-def is_usable(name: str) -> bool:
-    """
-    Whether the feature behind `name` can run - now, or after an install the user can
-    actually perform.
-
-    This is what a button asks before greying itself out. A source checkout missing an
-    extra is a prompt away from having it; a packaged build missing one is not.
-    """
-    return is_available(name) or can_install()
-
-
 def install_command(name: str) -> list[str]:
     """
     The requirement is installed directly rather than as `chronicler[<name>]`: Chronicler
@@ -277,7 +292,7 @@ def _install_component(name: str) -> InstallResult:
         return result
     if isinstance(error, ImportError):
         return InstallResult(ok=False, output=str(error))
-    return InstallResult(ok=False, output=unavailable_message(name))
+    return InstallResult(ok=False, output=unavailable_message(name, error))
 
 
 def install(name: str) -> InstallResult:

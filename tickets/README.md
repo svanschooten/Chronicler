@@ -365,6 +365,6 @@ Found while checking 098 in a real client.
 
 - [x] [103-F8 Install components in Settings](103-F8_install_components_in_settings.md) · medium · M · after 102
 
-- [ ] [104-F9 Greyed-out buttons refer to Settings, or install at once](104-F9_buttons_for_missing_components.md) · medium · S · after 103
+- [x] [104-F9 Greyed-out buttons refer to Settings, or install at once](104-F9_buttons_for_missing_components.md) · medium · S · after 103
 
 - [ ] [105-F10 Remove components in Settings](105-F10_remove_components.md) · low · M · after 102, 103

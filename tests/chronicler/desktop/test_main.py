@@ -5,6 +5,7 @@ from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 
+from chronicler.core import extras
 from chronicler.core.config import Mode, Settings
 from chronicler.core.handshake import HandshakeError
 from chronicler.core.schema import NewerSchemaError
@@ -89,6 +90,8 @@ async def test_start_skips_the_wizard_when_the_configuration_is_usable(
     await desktop_main.start(page)
 
     wizard.assert_not_called()
+    # Ticket 104: from here on no message in this process asks for a terminal.
+    assert extras.refers_to_settings is True
 
 
 @pytest.mark.asyncio

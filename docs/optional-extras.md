@@ -1,7 +1,6 @@
 # Optional extras
 
-`chronicler/core/extras.py`, `chronicler/desktop/component_installs.py`,
-`chronicler/desktop/extras_prompt.py`
+`chronicler/core/extras.py`, `chronicler/desktop/component_installs.py`
 
 Five features need dependencies that not every install wants. Each is a
 `[project.optional-dependencies]` group in `pyproject.toml` and an entry in `EXTRAS`:
@@ -64,9 +63,15 @@ local `.gguf` therefore means a source install.
 ### pip is never offered in a release
 
 `can_install()` returns False in the embedded runtime. pip would work there, but whatever it
-installed would be gone after the next update. So `missing_message()` names the
-`components install` command instead, or says the feature is not included in this build when
-there is no component for it.
+installed would be gone after the next update. A component is installed instead, or
+`missing_message()` says that the feature is not included in this build when there is none.
+
+## Settings or a terminal
+
+The desktop sets `extras.refers_to_settings` when it starts. From then on `missing_message()`
+refers to the settings page, also in the error of a task that failed. A server and the command
+line have no such page, so there it names the command: `components install` in a release, pip
+in a checkout.
 
 ## Server mode checks before it asks anything
 
@@ -76,29 +81,48 @@ there is no component for it.
 embedded runtime. Before, it went through the wizard and then failed on `import uvicorn`
 with a traceback.
 
-## Buttons that go quiet rather than wrong
+## Greyed out, or installed on a click
 
-Nothing prompts for an install it cannot perform, and nothing queues work that is certain
-to fail.
+A greyed-out control does nothing when it is clicked. Its tooltip is the only place to say
+what to do. One rule holds for Record, Transcribe, Normalize and both "normalize first"
+switches, in releases and in checkouts:
 
-| Feature | Asks | Disabled when |
-| ------- | ---- | ------------- |
-| Record | the **local** extras, via `is_usable("recording")` | missing and not installable |
-| Transcribe | the service layer's `capabilities` | `transcribe` absent |
-| Normalize | the service layer's `capabilities` | `normalize` absent |
-| Summarize | the service layer's `capabilities` | `summarize` absent |
+| Component missing | "Install without asking" off | on |
+| ----------------- | ---------------------------- | --- |
+| Control | greyed out | works |
+| Tooltip | "Transcription is not installed. You can install it in Settings, under Optional components." | the usual one |
+| Click | nothing | installs, says so, then does what was clicked |
 
-`is_usable()` is `is_available() or can_install()`: a source checkout missing an extra is
-one prompt away from having it, so the button stays live and `ExtraInstaller` does its
-job. A packaged build missing one is not, so the button greys out and its tooltip says how
-to install it (`unavailable_message()`), or which system library is missing. Transcribe and
-Normalize do the same, except in a thin client: there the component is missing on the
-server, so the tooltip only says that it is not available. The install prompt that used to appear and then fail is gone.
+What says that something is missing differs:
 
-Recording asks locally on purpose — the microphone is on the machine running the UI in
-every deployment mode. Transcription and normalisation run in the worker, which is the
-server in thin-client mode, so those ask the server. Unknown capabilities mean "assume it
-works": a handshake that has not landed yet should not grey out half the interface.
+| Feature | Asks |
+| ------- | ---- |
+| Record | the **local** extras, via `import_error("recording")` |
+| Transcribe, Normalize, Summarize | the service layer's `capabilities` |
+| "Normalize first" in Settings | `ComponentInstalls.status("normalization")` |
+
+Recording asks locally on purpose: the microphone is on the machine running the UI in every
+deployment mode. Transcription and normalisation run in the worker, which is the server in
+thin-client mode. Unknown capabilities mean "assume it works": a handshake that has not landed
+yet should not grey out half the interface.
+
+`ComponentInstalls.installs_on_click(name)` is the right-hand column. It is False when an
+install would not help, whatever the switch says:
+
+- In a thin client for everything but recording. Those tooltips say that it is not available
+  on the server.
+- When the system library is missing. The tooltip names the package.
+- Where pip cannot write to the Python environment.
+
+`ComponentInstalls.ensure(name)` is the click. It returns True when the component is there, or
+is after the install:
+
+- After a failed install it says why, and what was clicked does not start.
+- A second click on the same button during the install does nothing.
+- When the page was left during the install, only the install goes on.
+
+"Normalize first" that is on in the settings while normalization is missing and cannot be
+installed on a click is off in the transcribe dialog: the track is transcribed without it.
 
 ## The settings page
 
@@ -117,23 +141,7 @@ buttons change without a restart. A failure keeps its reason on the row.
 - `lacks_system_library()` looks for PortAudio on Linux, and the recording row shows the
   command when it is missing. It works before `sounddevice` is installed too.
 
-## Installing on demand
-
-`ExtraInstaller.ensure(page, name)` returns True when the extra is usable by the time it
-returns:
-
-1. Already importable → True, no dialog.
-2. Not installable here → the message, and False. `can_install()` is true inside a
-   virtualenv, or when `site-packages` is writable; a read-only system Python gets
-   instructions instead of a button that would fail.
-3. `extras.auto_install` set → install, with a notification saying so.
-4. Otherwise → confirm first. The dialog names the requirement and its size, and offers
-   **Install optional components without asking**, which writes `extras.auto_install`
-   to the config file so the question is not asked again.
-
-A download is never started without either a confirmation or a setting that waived it.
-
-### The install command
+## The install command
 
 `install_command()` installs the *requirement* (`sounddevice>=0.4,<1`), not
 `chronicler[recording]`. Chronicler is not published to an index, so resolving itself
@@ -147,7 +155,7 @@ pip install '.[recording]'
 pip runs through `sys.executable -m pip`, never a bare `pip`, so it installs into the
 interpreter that is running rather than whatever is first on `PATH`.
 
-### pip succeeding is not the same as the extra working
+## pip succeeding is not the same as the extra working
 
 After a successful pip run, `install()` re-checks the import. If it still fails, the
 result is *not* ok, and the output is the system-library message. That is the PortAudio
@@ -156,21 +164,8 @@ case: pip is entirely happy and recording still cannot start.
 ## What is not translated
 
 The registry's messages are English, and deliberately not in the message catalogue.
-They are made of package names, pip commands and apt commands, which do not translate;
-the dialog *around* them — title, buttons, the remember checkbox — is translated
-normally. See [i18n.md](i18n.md).
-
-## Where the prompt belongs
-
-Only recording prompts to install, and that is not an oversight.
-
-Recording runs on the machine with the microphone, so a client-side install fixes it.
-Transcription, normalisation and local summarisation run in the **worker**, which in
-thin-client mode is on the server — installing something locally would change nothing
-there. Those are reported the other way round: the server advertises what it can do via
-`ServerInfo.capabilities` (see [deployment-and-rpc.md](deployment-and-rpc.md)) and the
-buttons that need a missing capability explain themselves instead of queueing a task
-that is certain to fail.
+They are made of package names, pip commands and apt commands, which do not translate. What
+refers to the settings page is translated normally. See [i18n.md](i18n.md).
 
 ## What pip cannot do
 
@@ -188,8 +183,8 @@ there is still no input device — under WSL that needs WSLg's audio bridge.
 
 `tests/chronicler/core/test_extras.py` covers the registry, the message split between
 pip and apt, `can_install()` in and out of a virtualenv, and the pip-succeeded-but-import-
-still-fails path. `tests/chronicler/desktop/test_extras_prompt.py` covers the four
-branches of `ensure()`.
+still-fails path. `tests/chronicler/desktop/test_component_installs.py` covers the installs and
+`ensure()`.
 
 Tests that decode real audio call `pytest.importorskip("av", exc_type=ImportError)`, so
 the suite passes with and without the extras installed — see [testing.md](testing.md).

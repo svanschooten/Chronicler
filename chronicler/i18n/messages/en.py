@@ -405,19 +405,16 @@ MESSAGES = {
         "plaintext_title": "Export transcript as plain text",
     },
     "extras": {
-        "title": "Extra component needed",
-        "message": (
-            "{purpose} needs a component that is not installed yet: {requirement} "
-            "({size} download). Install it now?"
+        "not_installed": (
+            "{name} is not installed. You can install it in Settings, under Optional components."
         ),
-        "remember": "Install optional components without asking",
         "not_now": "Not now",
         "install": "Install",
         "installing": "Installing {name} ({size})...",
         "installed": "{name} is ready to use",
-        "failed": "Could not install {name}: {error}",
         "install_failed": (
-            "Could not install {name}. The reason is in Settings, under Optional components."
+            "Could not install {name}: {error}\n"
+            "The full reason is in Settings, under Optional components."
         ),
         "system_library": (
             "Recording also needs PortAudio, which Chronicler cannot install. In a terminal:"
@@ -437,8 +434,6 @@ MESSAGES = {
         },
         "notes": {
             "transcription": "The Whisper model is downloaded separately the first time it runs.",
-            "llm": "Only needed for local models; a remote gateway needs nothing.",
-            "recording": "sounddevice is a binding, not a bundle: it needs PortAudio.",
         },
     },
     "wizard": {

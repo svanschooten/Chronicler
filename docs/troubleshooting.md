@@ -109,9 +109,9 @@ is reported as itself instead of as an empty dropdown.
 
 ## A missing optional component is not offered for install
 
-The install prompt only appears when `extras.can_install()` is true: inside a virtualenv,
-or when `site-packages` is writable. A read-only system Python gets the pip command to
-run by hand instead of a button that would fail, in Settings too. See [optional-extras.md](optional-extras.md).
+A checkout installs with pip, which needs a virtualenv or a writable `site-packages`. With a
+read-only system Python, Settings shows the pip command to run by hand instead of a button that
+would fail. See [optional-extras.md](optional-extras.md).
 
 ## Deleting a chronicle fails with WinError 32
 

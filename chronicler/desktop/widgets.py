@@ -6,6 +6,14 @@ import flet as ft
 DETACHED = (RuntimeError, AssertionError)
 
 
+def on_screen(control: ft.Control) -> bool:
+    """Whether `control` is still on a page, for work that waited long enough to be left."""
+    try:
+        return control.page is not None
+    except DETACHED:
+        return False
+
+
 def repaint(*controls: ft.Control) -> None:
     """Updates each control, skipping any that is not on a page."""
     for control in controls:

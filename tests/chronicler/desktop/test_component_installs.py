@@ -7,6 +7,7 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 from chronicler.core import extras
+from chronicler.core.config import Mode, Settings
 from chronicler.core.extras import InstallResult
 from chronicler.desktop.component_installs import ComponentInstalls, State
 
@@ -48,8 +49,13 @@ def machine(monkeypatch):
     return machine
 
 
-def _installs(*names, on_installed=None):
-    return ComponentInstalls(names, on_installed or AsyncMock(), MagicMock())
+def _installs(*names, on_installed=None, auto_install=False):
+    settings = Settings(mode=Mode.FULL_STACK, extras={"auto_install": auto_install})
+    return ComponentInstalls(settings, names, on_installed or AsyncMock(), MagicMock())
+
+
+def _told(installs) -> list[str]:
+    return [call.args[0] for call in installs.notify.call_args_list]
 
 
 async def _until(condition):
@@ -217,3 +223,92 @@ async def test_a_slow_check_does_not_undo_an_install_that_finished_meanwhile(mac
     await check
 
     assert installs.status("server").state is State.INSTALLED
+
+
+class TestInstallingOnAClick:
+    """Ticket 104: with "Install without asking" on, a button installs what it needs."""
+
+    def test_only_with_the_switch_on(self, machine):
+        assert _installs("recording").installs_on_click("recording") is False
+        assert _installs("recording", auto_install=True).installs_on_click("recording") is True
+
+    def test_not_for_what_runs_on_a_server(self, machine):
+        installs = _installs("recording", auto_install=True)
+
+        assert installs.installs_on_click("transcription") is False
+
+    def test_not_where_nothing_can_be_installed(self, machine, monkeypatch):
+        monkeypatch.setattr(extras, "is_installable", lambda name: False)
+
+        assert _installs("server", auto_install=True).installs_on_click("server") is False
+
+    def test_not_without_the_system_library(self, machine, monkeypatch):
+        """Installing the component would not make the button work."""
+        monkeypatch.setattr(extras, "lacks_system_library", lambda name: name == "recording")
+        installs = _installs("recording", "server", auto_install=True)
+
+        assert installs.installs_on_click("recording") is False
+        assert installs.installs_on_click("server") is True
+
+    @pytest.mark.asyncio
+    async def test_what_is_there_is_not_installed_again(self, machine):
+        machine.errors["server"] = None
+        installs = _installs("server")
+
+        assert await installs.ensure("server") is True
+        assert machine.order == []
+        assert _told(installs) == []
+
+    @pytest.mark.asyncio
+    async def test_it_installs_and_says_so(self, machine):
+        installs = _installs("server", auto_install=True)
+
+        assert await installs.ensure("server") is True
+        assert machine.order == ["server"]
+        assert "Installing Server" in _told(installs)[0]
+        assert "ready" in _told(installs)[1]
+
+    @pytest.mark.asyncio
+    async def test_a_failure_says_why(self, machine):
+        machine.results["server"] = InstallResult(ok=False, output="one\nNo space left on device")
+        installs = _installs("server", auto_install=True)
+
+        assert await installs.ensure("server") is False
+        assert "No space left on device" in _told(installs)[-1]
+        assert "one" not in _told(installs)[-1].split()
+
+    @pytest.mark.asyncio
+    async def test_with_the_switch_off_it_only_refers_to_settings(self, machine):
+        installs = _installs("server")
+
+        assert await installs.ensure("server") is False
+        assert machine.order == []
+        assert "Settings" in _told(installs)[0]
+
+    @pytest.mark.asyncio
+    async def test_a_second_click_during_the_install_does_nothing(self, machine):
+        """Or the action would run twice once the component is there."""
+        machine.gates["server"] = threading.Event()
+        installs = _installs("server", auto_install=True)
+        first = asyncio.ensure_future(installs.ensure("server", key="start"))
+        await _until(lambda: machine.order == ["server"])
+
+        assert await installs.ensure("server", key="start") is False
+        other = asyncio.ensure_future(installs.ensure("server", key="another button"))
+        machine.gates["server"].set()
+
+        assert await first is True
+        assert await other is True
+        assert machine.order == ["server"]
+
+    @pytest.mark.asyncio
+    async def test_a_click_that_goes_away_leaves_the_install_running(self, machine):
+        machine.gates["server"] = threading.Event()
+        installs = _installs("server", auto_install=True)
+        click = asyncio.ensure_future(installs.ensure("server"))
+        await _until(lambda: machine.order == ["server"])
+
+        click.cancel()
+        await asyncio.gather(click, return_exceptions=True)
+        machine.gates["server"].set()
+        await _until(lambda: installs.status("server").state is State.INSTALLED)

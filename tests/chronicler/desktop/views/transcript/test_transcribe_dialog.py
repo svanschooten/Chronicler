@@ -27,12 +27,13 @@ def ask(isolated_config):
     `isolated_config` keeps the defaults away from the developer's own settings file.
     """
 
-    async def _ask(source=None, speakers=None, settings=None):
+    async def _ask(source=None, speakers=None, settings=None, **options):
         page = MagicMock(spec=ft.Page)
         dialog_under_test = TranscribeDialog(
             source or _source(),
             speakers if speakers is not None else ["Alice", "Bob"],
             settings or Settings(),
+            **options,
         )
         task = asyncio.ensure_future(dialog_under_test.ask(page))
         await asyncio.sleep(0)
@@ -47,6 +48,24 @@ def _fields(dialog) -> dict[str, object]:
 
 
 class TestDefaults:
+    @pytest.mark.asyncio
+    async def test_normalizing_first_is_greyed_out_and_off_when_it_cannot_run(self, ask):
+        """Ticket 104: also when it is on in the settings; it transcribes without it."""
+        settings = Settings()
+        settings.transcription.normalize_first = True
+        task, dialog, _ = await ask(
+            source=_source(speaker_name="Alice"),
+            settings=settings,
+            cannot_normalize="Normalization is not installed.",
+        )
+
+        checkbox = _fields(dialog)["normalize_first"]
+        assert checkbox.disabled is True
+        assert checkbox.tooltip == "Normalization is not installed."
+
+        await dialog.actions[2].on_click(MagicMock())
+        assert (await asyncio.wait_for(task, timeout=1)).normalize_first is False
+
     @pytest.mark.asyncio
     async def test_the_language_starts_at_the_configured_default(self, ask):
         settings = Settings()

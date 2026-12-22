@@ -11,6 +11,7 @@ from chronicler.core.models import AudioSource, Chronicle, SourceState
 from chronicler.desktop.theme import theme_colors
 from chronicler.desktop.views.transcript.sources import SourcesPanel
 from chronicler.desktop.views.transcript.transcribe_dialog import TranscribeChoice
+from tests.chronicler.desktop.component_fakes import fake_components
 
 
 def _choice(**overrides):
@@ -39,6 +40,7 @@ def make_panel():
         chronicle=None,
         capabilities=None,
         settings=None,
+        components=None,
     ):
         # One double answers for both services the panel asks: the tracks and the speakers.
         transcript_service = transcript_service or AsyncMock()
@@ -49,6 +51,7 @@ def make_panel():
             task_service or AsyncMock(),
             theme_colors(True),
             MagicMock(),
+            components or fake_components(),
             settings,
             capabilities,
         )
@@ -492,8 +495,7 @@ class TestCapabilityGating:
         assert transcribe.disabled is True
 
     @pytest.mark.asyncio
-    async def test_a_release_says_how_to_install_what_is_missing(self, make_panel):
-        """A disabled button cannot be clicked, so its tooltip has to carry the command."""
+    async def test_a_missing_component_refers_to_settings(self, make_panel):
         transcript_service = AsyncMock()
         transcript_service.list_audio_sources.return_value = [source()]
         panel = make_panel(
@@ -502,15 +504,13 @@ class TestCapabilityGating:
             settings=Settings(mode=Mode.FULL_STACK),
         )
 
-        with (
-            patch("chronicler.core.extras.is_embedded_runtime", return_value=True),
-            patch("chronicler.core.extras.is_component", return_value=True),
-        ):
-            await panel.load()
+        await panel.load()
 
         normalize, transcribe = _buttons(panel)
-        assert "components install normalization" in normalize.tooltip
-        assert "components install transcription" in transcribe.tooltip
+        assert normalize.disabled is True and transcribe.disabled is True
+        assert normalize.tooltip.startswith("Normalization is not installed")
+        assert transcribe.tooltip.startswith("Transcription is not installed")
+        assert "in Settings, under Optional components" in transcribe.tooltip
 
     @pytest.mark.asyncio
     async def test_a_thin_client_is_not_told_to_install_what_its_server_lacks(self, make_panel):
@@ -552,3 +552,139 @@ class TestCapabilityGating:
         await panel.load()
 
         assert [button.disabled for button in _buttons(panel)] == [False, False]
+
+
+class TestInstallingOnAClick:
+    """Ticket 104: "Install without asking" keeps the buttons live; a click installs first."""
+
+    CLICK = MagicMock(control=MagicMock(data="alice.mp3"))
+
+    @pytest.fixture
+    def panel(self, make_panel, monkeypatch):
+        monkeypatch.setattr("chronicler.desktop.views.transcript.sources.on_screen", lambda _: True)
+
+        async def _make(capabilities=(), **components):
+            service = AsyncMock()
+            service.list_audio_sources.return_value = [source()]
+            panel = make_panel(
+                transcript_service=service,
+                capabilities=lambda: set(capabilities),
+                settings=Settings(mode=Mode.FULL_STACK),
+                components=fake_components(on_click=True, **components),
+            )
+            await panel.load()
+            return panel
+
+        return _make
+
+    @pytest.mark.asyncio
+    async def test_the_buttons_look_as_usual(self, panel):
+        normalize, transcribe = _buttons(await panel())
+
+        assert normalize.disabled is False and transcribe.disabled is False
+        assert normalize.tooltip == "Normalize this track"
+        assert "install" not in transcribe.tooltip.lower()
+
+    @pytest.mark.asyncio
+    async def test_normalize_installs_and_then_queues(self, panel):
+        panel = await panel()
+
+        await panel.normalize_source_clicked(self.CLICK)
+
+        assert panel.components.ensure.await_args.args[0] == "normalization"
+        panel.task_service.queue_normalize.assert_awaited_once()
+
+    @pytest.mark.asyncio
+    async def test_transcribe_installs_and_then_opens_its_dialog(self, panel):
+        panel = await panel()
+        panel._ask_transcribe = AsyncMock(return_value=None)
+
+        await panel.transcribe_source_clicked(self.CLICK)
+
+        assert panel.components.ensure.await_args.args[0] == "transcription"
+        panel._ask_transcribe.assert_awaited_once()
+
+    @pytest.mark.asyncio
+    async def test_a_failed_install_starts_nothing(self, panel):
+        panel = await panel(installed=False)
+        panel._ask_transcribe = AsyncMock()
+
+        await panel.normalize_source_clicked(self.CLICK)
+        await panel.transcribe_source_clicked(self.CLICK)
+
+        panel.task_service.queue_normalize.assert_not_awaited()
+        panel._ask_transcribe.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_leaving_the_page_meanwhile_starts_nothing(self, panel, monkeypatch):
+        """The click belonged to a page that is gone, and so are its services."""
+        panel = await panel()
+        monkeypatch.setattr(
+            "chronicler.desktop.views.transcript.sources.on_screen", lambda _: False
+        )
+
+        await panel.normalize_source_clicked(self.CLICK)
+
+        panel.task_service.queue_normalize.assert_not_awaited()
+
+    @pytest.mark.asyncio
+    async def test_what_is_there_is_not_asked_for(self, panel):
+        panel = await panel(capabilities=["normalize"])
+
+        await panel.normalize_source_clicked(self.CLICK)
+
+        panel.components.ensure.assert_not_awaited()
+        panel.task_service.queue_normalize.assert_awaited_once()
+
+    @pytest.mark.asyncio
+    async def test_normalizing_first_installs_normalization_too(self, panel):
+        panel = await panel(capabilities=["transcribe"])
+        panel._ask_transcribe = AsyncMock(return_value=_choice(normalize_first=True))
+
+        await panel.transcribe_source_clicked(self.CLICK)
+
+        assert [call.args[0] for call in panel.components.ensure.await_args_list] == [
+            "normalization"
+        ]
+        panel.task_service.queue_transcribe.assert_awaited_once()
+
+    @pytest.mark.asyncio
+    async def test_normalizing_first_that_cannot_be_installed_queues_nothing(self, panel):
+        panel = await panel(capabilities=["transcribe"], installed=False)
+        panel._ask_transcribe = AsyncMock(return_value=_choice(normalize_first=True))
+
+        await panel.transcribe_source_clicked(self.CLICK)
+
+        panel.source_service.assign_speaker.assert_awaited_once()
+        panel.task_service.queue_transcribe.assert_not_awaited()
+
+    @pytest.mark.parametrize(
+        ("capabilities", "on_click", "greyed"),
+        [
+            (["transcribe"], False, True),
+            (["transcribe"], True, False),
+            (["transcribe", "normalize"], False, False),
+        ],
+    )
+    @pytest.mark.asyncio
+    async def test_the_dialog_is_told_whether_normalizing_first_works(
+        self, make_panel, capabilities, on_click, greyed
+    ):
+        service = AsyncMock()
+        panel = make_panel(
+            transcript_service=service,
+            capabilities=lambda: set(capabilities),
+            settings=Settings(mode=Mode.FULL_STACK),
+            components=fake_components(on_click=on_click),
+        )
+
+        with (
+            patch("chronicler.desktop.views.transcript.sources.TranscribeDialog") as dialog,
+            patch.object(SourcesPanel, "page", MagicMock()),
+        ):
+            dialog.return_value.ask = AsyncMock()
+            await panel._ask_transcribe(source())
+
+        reason = dialog.call_args.kwargs["cannot_normalize"]
+        assert ("Normalization is not installed" in reason) is greyed
+        assert bool(reason) is greyed

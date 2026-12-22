@@ -422,20 +422,17 @@ MESSAGES = {
         "plaintext_title": "Transkript als reinen Text exportieren",
     },
     "extras": {
-        "title": "Zusatzkomponente erforderlich",
-        "message": (
-            "{purpose} benötigt eine noch nicht installierte Komponente: {requirement} "
-            "({size} Download). Jetzt installieren?"
+        "not_installed": (
+            "{name} ist nicht installiert. Die Installation ist in den Einstellungen "
+            "unter Optionale Komponenten möglich."
         ),
-        "remember": "Optionale Komponenten ohne Rückfrage installieren",
         "not_now": "Jetzt nicht",
         "install": "Installieren",
         "installing": "{name} wird installiert ({size})...",
         "installed": "{name} ist einsatzbereit",
-        "failed": "{name} konnte nicht installiert werden: {error}",
         "install_failed": (
-            "{name} konnte nicht installiert werden. Der Grund steht in den "
-            "Einstellungen unter Optionale Komponenten."
+            "{name} konnte nicht installiert werden: {error}\n"
+            "Der vollständige Grund steht in den Einstellungen unter Optionale Komponenten."
         ),
         "system_library": (
             "Die Aufnahme braucht auch PortAudio, das Chronicler nicht installieren "
@@ -456,8 +453,6 @@ MESSAGES = {
         },
         "notes": {
             "transcription": "Das Whisper-Modell wird beim ersten Start separat heruntergeladen.",
-            "llm": "Nur für lokale Modelle nötig; ein entferntes Gateway braucht nichts.",
-            "recording": "sounddevice ist eine Anbindung, kein Paket: es braucht PortAudio.",
         },
     },
     "wizard": {

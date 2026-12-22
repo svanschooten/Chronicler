@@ -46,7 +46,10 @@ class DesktopApp:
         self._view_services: Services | None = None
         self.current_view: ft.Control | None = None
         self.components = ComponentInstalls(
-            listed_components(runtime.settings), self._on_component_installed, self._notify
+            runtime.settings,
+            listed_components(runtime.settings),
+            self._on_component_installed,
+            self._notify,
         )
         logger.debug("DesktopApp constructed")
 
@@ -328,6 +331,7 @@ class DesktopApp:
             self.go_back,
             file_stager=self.runtime.file_stager,
             settings=self.runtime.settings,
+            components=self.components,
             available_models=lambda: self.available_models,
             model_error=lambda: self.model_error,
             capabilities=(

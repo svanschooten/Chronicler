@@ -267,7 +267,7 @@ class TestEmbeddedRuntime:
     @pytest.mark.parametrize(
         ("error", "expected"),
         [
-            (ImportError("nope"), "components install recording"),
+            (ImportError("nope"), "in Settings"),
             (OSError("PortAudio library not found"), "needs the system library libportaudio2"),
             (RuntimeError("no sound server"), "no sound server"),
         ],
@@ -279,7 +279,17 @@ class TestEmbeddedRuntime:
         monkeypatch.setattr(components, "installed", lambda: ["recording"])
 
         with patch.object(extras.importlib, "import_module", side_effect=error):
-            assert expected in extras.unavailable_message("recording")
+            found = extras.import_error("recording")
+
+        assert expected in extras.unavailable_message("recording", found)
+
+    def test_a_missing_component_names_its_missing_library_too(self, runtime, monkeypatch):
+        monkeypatch.setattr(extras, "lacks_system_library", lambda name: True)
+
+        message = extras.unavailable_message("recording", ImportError("nope"))
+
+        assert "in Settings" in message
+        assert "sudo apt install libportaudio2" in message
 
     def test_a_component_is_only_available_when_it_was_installed(self, runtime, monkeypatch):
         """Ticket 102: transcription brings normalization's modules, but is another component."""
@@ -289,7 +299,7 @@ class TestEmbeddedRuntime:
 
         assert extras.is_available("transcription") is True
         assert extras.is_available("normalization") is False
-        assert "components install normalization" in extras.unavailable_message("normalization")
+        assert "Normalization is not installed" in extras.unavailable_message("normalization")
 
     def test_outside_a_release_the_imports_decide(self, monkeypatch):
         monkeypatch.setattr(extras.importlib, "import_module", lambda module: None)
@@ -309,25 +319,34 @@ class TestEmbeddedRuntime:
         assert "libportaudio2" in message
 
 
-class TestUsability:
-    def test_an_installed_extra_is_usable(self, monkeypatch):
-        monkeypatch.setattr(extras, "is_available", lambda name: True)
-        monkeypatch.setattr(extras, "can_install", lambda: False)
+class TestReferringToSettings:
+    """Ticket 104: where there is a settings page, no message asks for a terminal."""
 
-        assert extras.is_usable("recording") is True
+    @pytest.fixture(autouse=True)
+    def desktop(self, monkeypatch):
+        monkeypatch.setattr(extras, "refers_to_settings", True)
 
-    def test_a_missing_extra_that_can_be_installed_is_usable(self, monkeypatch):
-        """A source checkout is one prompt away from having it."""
-        monkeypatch.setattr(extras, "is_available", lambda name: False)
-        monkeypatch.setattr(extras, "can_install", lambda: True)
+    @pytest.mark.parametrize("name", extras.SETTINGS_COMPONENTS)
+    def test_a_missing_component(self, name):
+        message = extras.missing_message(name, ImportError("nope"))
 
-        assert extras.is_usable("recording") is True
+        assert "in Settings, under Optional components" in message
+        assert "components install" not in message
+        assert "chronicler[" not in message
 
-    def test_a_missing_extra_in_a_packaged_build_is_not(self, monkeypatch):
-        monkeypatch.setattr(extras, "is_available", lambda name: False)
-        monkeypatch.setattr(extras, "can_install", lambda: False)
+    def test_a_missing_system_library_is_still_named(self):
+        message = extras.missing_message("recording", OSError("PortAudio library not found"))
 
-        assert extras.is_usable("recording") is False
+        assert "libportaudio2" in message
+
+    def test_what_is_there_but_does_not_load_gives_its_own_reason(self):
+        message = extras.missing_message("transcription", OSError("bad CPU"))
+
+        assert "bad CPU" in message
+        assert "Settings" not in message
+
+    def test_what_settings_does_not_list_keeps_its_own_message(self):
+        assert "chronicler[llm]" in extras.missing_message("llm")
 
 
 class TestInstallingInARelease:

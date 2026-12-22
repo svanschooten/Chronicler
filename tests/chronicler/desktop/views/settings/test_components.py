@@ -7,7 +7,7 @@ import flet as ft
 import pytest
 
 from chronicler.core import extras
-from chronicler.core.config import Settings
+from chronicler.core.config import Mode, Settings
 from chronicler.desktop.component_installs import ComponentInstalls, State, Status
 from chronicler.desktop.views.settings import SettingsView
 from chronicler.desktop.views.settings.components import ComponentList
@@ -35,7 +35,7 @@ def build(isolated_config, monkeypatch):
 
     def _build(statuses, settings=None):
         settings = settings or Settings()
-        installs = ComponentInstalls(tuple(statuses), AsyncMock(), MagicMock())
+        installs = ComponentInstalls(settings, tuple(statuses), AsyncMock(), MagicMock())
         for name, status in statuses.items():
             installs._statuses[name] = status
         installs.start = MagicMock()
@@ -171,3 +171,109 @@ def test_opening_the_page_checks_what_is_installed(build, monkeypatch):
     listed.did_mount()
 
     page.run_task.assert_called_once_with(installs.check)
+
+
+class TestNormalizeFirst:
+    """Ticket 104: the switch needs normalization, and follows the same rule as the buttons."""
+
+    @pytest.fixture
+    def page(self, isolated_config, monkeypatch):
+        monkeypatch.setattr(extras, "is_installable", lambda name: True)
+
+        def _build(state, auto_install=False, **transcription):
+            settings = Settings(
+                mode=Mode.FULL_STACK,
+                extras={"auto_install": auto_install},
+                transcription=transcription,
+            )
+            installs = ComponentInstalls(settings, ["normalization"], AsyncMock(), MagicMock())
+            installs._statuses["normalization"] = Status(state)
+            view = SettingsView(settings, components=installs)
+            view.show_snackbar = MagicMock()
+            return view, installs
+
+        return _build
+
+    async def _turn(self, view, on):
+        view.normalize_first.value = on
+        await view.normalize_first.on_change(MagicMock(control=view.normalize_first))
+
+    def test_it_is_greyed_out_and_refers_to_the_component(self, page):
+        view, _ = page(State.MISSING)
+
+        assert view.normalize_first.disabled is True
+        assert "Normalization is not installed" in view.normalize_first.tooltip
+
+    @pytest.mark.parametrize("state", [State.INSTALLED, State.CHECKING])
+    def test_it_works_when_installed_or_not_known_yet(self, page, state):
+        view, _ = page(state)
+
+        assert view.normalize_first.disabled is False
+        assert view.normalize_first.tooltip is None
+
+    def test_a_thin_client_leaves_it_to_the_server(self, isolated_config):
+        settings = Settings(mode=Mode.THIN_CLIENT)
+        installs = ComponentInstalls(settings, ["recording"], AsyncMock(), MagicMock())
+
+        assert SettingsView(settings, components=installs).normalize_first.disabled is False
+
+    def test_it_follows_an_install_on_the_same_page(self, page):
+        view, installs = page(State.MISSING)
+
+        installs._statuses["normalization"] = Status(State.INSTALLED)
+        view._show_normalize_first()
+
+        assert view.normalize_first.disabled is False
+
+    @pytest.mark.asyncio
+    async def test_it_follows_install_without_asking(self, page):
+        view, _ = page(State.MISSING)
+
+        await view._switch_changed(
+            MagicMock(control=MagicMock(data="extras.auto_install", value=True))
+        )
+
+        assert view.normalize_first.disabled is False
+
+    @pytest.mark.asyncio
+    async def test_turning_it_on_installs_first(self, page):
+        view, installs = page(State.MISSING, auto_install=True)
+        installs.ensure = AsyncMock(return_value=True)
+
+        await self._turn(view, True)
+
+        installs.ensure.assert_awaited_once_with("normalization")
+        assert view.settings.transcription.normalize_first is True
+
+    @pytest.mark.asyncio
+    async def test_a_failed_install_turns_it_back_off(self, page):
+        view, installs = page(State.MISSING, auto_install=True)
+        installs.ensure = AsyncMock(return_value=False)
+
+        await self._turn(view, True)
+
+        assert view.settings.transcription.normalize_first is False
+        assert view.normalize_first.value is False
+
+    @pytest.mark.asyncio
+    async def test_turning_it_off_never_installs(self, page):
+        view, installs = page(State.MISSING, auto_install=True, normalize_first=True)
+        installs.ensure = AsyncMock()
+
+        await self._turn(view, False)
+
+        installs.ensure.assert_not_awaited()
+        assert view.settings.transcription.normalize_first is False
+
+    @pytest.mark.asyncio
+    async def test_turned_off_again_during_the_install_it_stays_off(self, page):
+        view, installs = page(State.MISSING, auto_install=True)
+
+        async def ensure(_name):
+            view.normalize_first.value = False
+            return True
+
+        installs.ensure = ensure
+        await self._turn(view, True)
+
+        assert view.settings.transcription.normalize_first is False
