@@ -1,6 +1,6 @@
 # Transcript editing
 
-`editor.py` and `line_saves.py` in `chronicler/desktop/views/transcript/`,
+`editor.py`, `line_rows.py` and `line_saves.py` in `chronicler/desktop/views/transcript/`,
 `TranscriptService.update_line` / `delete_line`, `SQLiteTranscriptRepository.update_line` / `delete_line`
 
 Everything around the transcript got rich before the transcript itself did: you could

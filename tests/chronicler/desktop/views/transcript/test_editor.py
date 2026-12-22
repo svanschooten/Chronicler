@@ -8,12 +8,8 @@ import pytest
 
 from chronicler.core.models import Chronicle, TranscriptLine
 from chronicler.desktop.theme import theme_colors
-from chronicler.desktop.views.transcript.editor import (
-    WINDOW_SIZE,
-    LinePager,
-    LineRow,
-    TranscriptEditor,
-)
+from chronicler.desktop.views.transcript.editor import TranscriptEditor
+from chronicler.desktop.views.transcript.line_rows import WINDOW_SIZE, LinePager, LineRow
 from chronicler.desktop.views.transcript.style import TRANSCRIPT_STYLE
 from chronicler.i18n import set_locale, t
 from tests.chronicler.desktop.controls import find_controls
