@@ -540,7 +540,9 @@ class TranscriptEditor(ft.Column):
         built, which a neighbouring row always is.
         """
         try:
-            await self.line_list.scroll_to(scroll_key=line_id, duration=STEP_SCROLL_MS)
+            await self.line_list.scroll_to(
+                scroll_key=self.rows[line_id].scroll_key, duration=STEP_SCROLL_MS
+            )
         except DETACHED:
             pass
 

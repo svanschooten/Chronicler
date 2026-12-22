@@ -1,5 +1,6 @@
 """How the editor shows transcript lines: one row per line, and the pager between windows."""
 
+import uuid
 from collections.abc import Awaitable, Callable
 
 import flet as ft
@@ -95,6 +96,9 @@ class LineRow(ft.Container):
         on_delete: OnClick,
     ):
         self.line_id = str(line.id)
+        # Not the line's id: Flet makes a rebuilt row read-only if its key was in the list
+        # before, and the next change of it then takes down the app.
+        self.scroll_key = str(uuid.uuid4())
         self.colors = colors
         self.on_text = on_text
         self.on_speaker = on_speaker
@@ -123,7 +127,7 @@ class LineRow(ft.Container):
             controls=[self.body, self.delete_button],
         )
         super().__init__(
-            key=self.line_id,
+            key=self.scroll_key,
             content=self.layout,
             padding=ft.Padding(left=4, top=1, right=0, bottom=1),
             border_radius=4,

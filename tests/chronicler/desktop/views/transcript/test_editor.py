@@ -4,7 +4,10 @@ import asyncio
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import flet as ft
+import msgpack  # type: ignore[import-untyped]
 import pytest
+from flet.controls.object_patch import ObjectPatch
+from flet.messaging.protocol import configure_encode_object_for_msgpack
 
 from chronicler.core.models import Chronicle, TranscriptLine
 from chronicler.desktop.theme import theme_colors
@@ -171,13 +174,24 @@ class TestLoading:
         assert len(editor.line_list.controls) == 50
 
     @pytest.mark.asyncio
-    async def test_each_row_is_keyed_by_its_line_so_it_can_be_scrolled_to(self, make_editor):
-        line = _line()
-        editor, _ = make_editor([line])
+    async def test_rows_that_are_rebuilt_can_still_change(self, make_editor):
+        """
+        Editing a second time, or deleting a line, rebuilds rows for the same lines. Flet
+        makes a new control read-only when its key was there before, and the next hover then
+        took down the whole app. Only Flet's own comparison shows that.
+        """
+        editor, _ = make_editor()
+        encode = configure_encode_object_for_msgpack(ft.BaseControl)
+        await editor.load()
+        # Flet compares with what it sent last, and remembers that when it packs a message.
+        msgpack.packb(editor.line_list, default=encode)
 
         await editor.load()
+        ObjectPatch.from_diff(editor.line_list, editor.line_list, control_cls=ft.BaseControl)
+        row = _row(editor)
+        row.hover_changed(MagicMock(data=True))
 
-        assert _row(editor).key == str(line.id)
+        assert row.delete_button.opacity == 1
 
 
 class TestHover:
@@ -1293,9 +1307,7 @@ class TestMovingBetweenLines:
 
         await editor.key_pressed(self._alt("Arrow Down"))
 
-        assert editor.line_list.scroll_to.await_args.kwargs["scroll_key"] == (
-            _row(editor, 1).line_id
-        )
+        assert editor.line_list.scroll_to.await_args.kwargs["scroll_key"] == (_row(editor, 1).key)
 
     @pytest.mark.asyncio
     async def test_at_the_end_of_the_window_the_field_saves_and_closes(self, make_editor):

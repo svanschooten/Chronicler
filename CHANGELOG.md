@@ -42,6 +42,8 @@ holds the problem and its evidence.
   and pager in `line_rows.py` (098).
 * Esc and Alt+arrows work in the transcript editor as soon as it opens. The client was never
   told to send them, so an edit discarded with Esc was saved by the next click (099).
+* Editing a transcript a second time, or deleting a line of it, no longer takes down the app
+  with "Frozen controls cannot be updated" at the next mouse movement over a line.
 
 ## Wave 12, reliability (2026-12-21)
 
