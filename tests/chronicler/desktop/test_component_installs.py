@@ -217,3 +217,21 @@ async def test_a_slow_check_does_not_undo_an_install_that_finished_meanwhile(mac
     await check
 
     assert installs.status("server").state is State.INSTALLED
+
+
+@pytest.mark.asyncio
+async def test_an_install_that_brings_another_one_too_shows_on_both(machine, monkeypatch):
+    """Running from source, transcription brings all that normalization needs."""
+
+    def install(name):
+        machine.errors["normalization"] = None
+        return machine.install(name)
+
+    monkeypatch.setattr(extras, "install", install)
+    installs = _installs("transcription", "normalization")
+    await installs.check()
+    assert installs.status("normalization").state is State.MISSING
+
+    await installs.start("transcription")
+
+    assert installs.status("normalization").state is State.INSTALLED
