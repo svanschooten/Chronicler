@@ -95,9 +95,14 @@ Until the component manager is part of the app, installing is a command line:
 needs. Without it, server mode exits with the command to install it rather than a
 traceback.
 
-The command installs exactly the set it is given, and that set becomes the active one. So
-name every component you use: `components install server` on its own leaves the server
-running without transcription.
+The command adds to what is installed: after `components install transcription`,
+`components install server` leaves both. What is there is read from the active set itself, by
+the modules each component is for (`launcher.installed()`), so it also works after an update
+that brought newer locks. Installing transcription counts as having normalization too, since
+it brings the same modules.
+
+There is no command to remove one. Delete the `components` folder
+([where it lives](#where-it-lives-on-disk)) and install the ones to keep.
 
 The set of requested components is installed with pip `--target` into a staging directory
 named after a hash of their locks, and only renamed into place when pip succeeded - so a
@@ -148,7 +153,8 @@ content, so two local builds with the same `__version__` reuse whichever was unp
 first - delete it, or bump the version, when testing a rebuild. Components live under the
 platform's user data directory, in `Chronicler/components`.
 
-Old versions are not yet removed after an update.
+Old versions are not yet removed after an update, and neither is the set a component was
+added to.
 
 ## Building locally
 
