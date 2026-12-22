@@ -470,6 +470,9 @@ class TranscriptEditor(ft.Column):
         """
         Esc, Alt+Down and Alt+Up go through the page's key handler, installed only while
         editing and handing on to whatever handler was there before.
+
+        The client only sends keys once it is told that the page has a handler, and only an
+        update of the page itself tells it (ticket 099).
         """
         try:
             page = self.page
@@ -480,6 +483,7 @@ class TranscriptEditor(ft.Column):
         self._keys_page = page
         self._previous_key_handler = page.on_keyboard_event
         page.on_keyboard_event = self.key_pressed
+        repaint(page)
 
     def _stop_listening_for_keys(self) -> None:
         page = self._keys_page
@@ -487,6 +491,7 @@ class TranscriptEditor(ft.Column):
             return
         if page.on_keyboard_event == self.key_pressed:
             page.on_keyboard_event = self._previous_key_handler
+            repaint(page)
         self._keys_page = None
         self._previous_key_handler = None
 

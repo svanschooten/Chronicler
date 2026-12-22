@@ -1217,6 +1217,30 @@ class TestKeys:
         assert page.on_keyboard_event is earlier
 
     @pytest.mark.asyncio
+    async def test_the_client_is_told_when_to_send_keys(self, make_editor, attach_page):
+        """Ticket 099: it only sends keys once an update of the page says someone listens."""
+        editor, _ = make_editor()
+        page = attach_page(TranscriptEditor)
+        page.on_keyboard_event = None
+        told = []
+
+        def update(*controls):
+            # An update of single controls leaves out the page's own handlers.
+            if not controls:
+                told.append(page.on_keyboard_event)
+
+        page.update.side_effect = update
+
+        await editor.load()
+        assert told == [editor.key_pressed]
+
+        await editor.load()
+        assert told == [editor.key_pressed]
+
+        await editor.finish_editing()
+        assert told == [editor.key_pressed, None]
+
+    @pytest.mark.asyncio
     async def test_keys_with_nothing_open_go_to_the_earlier_handler(self, make_editor, attach_page):
         editor, _ = make_editor()
         page = attach_page(TranscriptEditor)
