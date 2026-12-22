@@ -95,6 +95,11 @@ have tests of their own; the editor gives it a function that saves and is told w
 Editing one line does **not** reload the list. Reloading would throw away the caret
 position and the scroll position on every edit.
 
+Rows are rebuilt when a window is loaded again: on entering edit mode, after a delete, when
+paging. Each new row gets a new Flet `key`, not the line's id. Flet takes a new control with a
+key it already had for a declarative one and makes it read-only, so the next hover raised
+"Frozen controls cannot be updated" and replaced the whole app with that error.
+
 ## A window of rows, not all of them
 
 The example transcript has 1,686 lines. Building a form row for each, with every speaker
