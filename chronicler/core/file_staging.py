@@ -1,5 +1,6 @@
 """Staging files for import into a workspace's imports/ directory."""
 
+import asyncio
 import re
 import shutil
 import uuid
@@ -81,7 +82,8 @@ class LocalFileStager(FileStager):
         self.imports_dir = imports_dir
 
     async def stage(self, local_path: str) -> str:
-        return str(stage_local_file(Path(local_path), self.imports_dir))
+        # In a thread: a large recording takes as long as the disk does.
+        return str(await asyncio.to_thread(stage_local_file, Path(local_path), self.imports_dir))
 
 
 class RemoteFileStager(FileStager):

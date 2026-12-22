@@ -1,3 +1,4 @@
+import asyncio
 import inspect
 import secrets
 from collections.abc import Callable, Sequence
@@ -307,7 +308,8 @@ class RpcServer:
                                     f"{self.MAX_UPLOAD_SIZE} bytes"
                                 ),
                             )
-                        buffer.write(chunk)
+                        # In a thread, so a slow disk does not hold up the other clients.
+                        await asyncio.to_thread(buffer.write, chunk)
             except BaseException:
                 # A full disk or a cancelled request too, not only a file over the cap.
                 file_path.unlink(missing_ok=True)
