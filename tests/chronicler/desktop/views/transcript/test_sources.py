@@ -93,14 +93,28 @@ class TestLoading:
         assert all(action.data == "alice.mp3" for action in actions)
 
     @pytest.mark.asyncio
-    async def test_degrades_to_the_empty_state_when_listing_fails(self, make_panel):
+    async def test_a_failed_load_does_not_look_like_an_empty_chronicle(self, make_panel):
         transcript_service = AsyncMock()
         transcript_service.list_audio_sources.side_effect = RuntimeError("no such directory")
         panel = make_panel(transcript_service=transcript_service)
 
         await panel.load()
 
-        assert "No audio sources" in panel.source_list.controls[0].value
+        (message,) = panel.source_list.controls
+        assert "No audio sources" not in message.value
+        assert "no such directory" in message.value
+
+    @pytest.mark.asyncio
+    async def test_a_load_after_a_failed_one_shows_the_tracks(self, make_panel):
+        transcript_service = AsyncMock()
+        transcript_service.list_audio_sources.side_effect = [RuntimeError("busy"), [source()]]
+        panel = make_panel(transcript_service=transcript_service)
+        await panel.load()
+
+        await panel.refresh_clicked(MagicMock())
+
+        (row,) = panel.source_list.controls
+        assert row.controls[0].controls[0].value == "alice.mp3"
 
     @pytest.mark.asyncio
     async def test_refresh_reloads(self, panel_with):
@@ -163,6 +177,16 @@ class TestRowStatus:
         await panel.load()
 
         assert "model exploded" in panel.source_list.controls[0].controls[0].controls[1].value
+
+    @pytest.mark.asyncio
+    async def test_a_track_not_registered_yet_says_so(self, panel_with):
+        panel, _ = panel_with([source("new.mp3", registered=False), source("alice.mp3")])
+
+        await panel.load()
+
+        new, known = [row.controls[0].controls[1].value for row in panel.source_list.controls]
+        assert "Not registered yet" in new
+        assert "Not registered yet" not in known
 
     @pytest.mark.asyncio
     async def test_a_missing_file_is_flagged(self, panel_with):

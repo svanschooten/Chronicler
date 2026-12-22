@@ -12,6 +12,7 @@ from sqlalchemy.exc import OperationalError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from chronicler.core.cancellation import TaskCancelledError, cancel_event
+from chronicler.core.database import is_busy
 from chronicler.core.models import Task, TaskStatus, TaskType
 from chronicler.core.sqlite import SQLiteTaskRepository
 from chronicler.core.task_events import TaskCompletedEvent, TaskEventBus
@@ -33,12 +34,6 @@ Handler = Callable[[Task, Callable[[int], Awaitable[None]]], Awaitable[Any]]
 Cleanup = Callable[[Task], Awaitable[None]]
 
 T = TypeVar("T")
-
-
-def _is_busy(error: OperationalError) -> bool:
-    """Whether SQLite gave up waiting on another connection's lock."""
-    message = str(error.orig or error).lower()
-    return "locked" in message or "busy" in message
 
 
 class WorkerManager:
@@ -258,7 +253,7 @@ class WorkerManager:
                     return await operation(tasks)
             except OperationalError as error:
                 # Only a lock clears by waiting; a missing table or a full disk does not.
-                if not _is_busy(error) or time.monotonic() + delay > deadline:
+                if not is_busy(error) or time.monotonic() + delay > deadline:
                     raise
                 logger.warning(f"Database busy, retrying {what} in {delay:.1f}s")
                 await asyncio.sleep(delay)

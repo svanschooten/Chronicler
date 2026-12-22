@@ -63,18 +63,18 @@ class SourcesPanel(ft.Column):
         )
 
     async def load(self):
+        sources: list[AudioSource] = []
+        message = ft.Text(t("sources.empty"), size=12, color=self.colors.muted)
         try:
             sources = await self.source_service.list_audio_sources(self.chronicle.id)
         except Exception as error:
             logger.exception(f"Error loading audio sources: {error}")
-            sources = []
+            message = ft.Text(
+                t("sources.load_failed", error=error), size=12, color=ft.Colors.RED_400
+            )
 
         self.sources = {source.filename: source for source in sources}
-        self.source_list.controls = (
-            [self._source_row(source) for source in sources]
-            if sources
-            else [ft.Text(t("sources.empty"), size=12, color=self.colors.muted)]
-        )
+        self.source_list.controls = [self._source_row(source) for source in sources] or [message]
         self.source_list.update()
 
     async def refresh_clicked(self, e):
@@ -84,6 +84,8 @@ class SourcesPanel(ft.Column):
         parts = [source.speaker_name or t("sources.no_speaker")]
         if source.missing:
             parts.append(t("sources.missing"))
+        if not source.registered:
+            parts.append(t("sources.not_registered"))
         if source.is_transcribed:
             parts.append(t("sources.transcribed"))
         elif source.transcription_state == SourceState.FAILED:

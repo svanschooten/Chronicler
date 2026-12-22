@@ -335,7 +335,7 @@ Internal only, apart from 096. These move code that wave 12 fixes, so they come 
 
 - [ ] [095-S18 Split DatabaseManager](095-S18_split_database_manager.md) · low · M · after 090, 091
 
-- [ ] [096-L21 The sources panel says there is no audio when the database is busy](096-L21_sources_panel_empty_when_busy.md) · low · S
+- [x] [096-L21 The sources panel says there is no audio when the database is busy](096-L21_sources_panel_empty_when_busy.md) · low · S
 
 - [ ] [097-S19 List the services in one place](097-S19_one_service_list.md) · low · S
 

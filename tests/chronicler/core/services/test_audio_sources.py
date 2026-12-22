@@ -1,8 +1,16 @@
+import asyncio
+import sqlite3
+from contextlib import asynccontextmanager
+from unittest.mock import patch
+
 import pytest
+import pytest_asyncio
+from sqlalchemy.exc import OperationalError
 
 from chronicler.core.database_manager import DatabaseManager
 from chronicler.core.models import Chronicle, SourceState, TranscriptLine
 from chronicler.core.sqlite import (
+    SQLiteAudioSourceRepository,
     SQLiteChronicleRepository,
     SQLiteKnownSpeakerRepository,
     SQLiteTranscriptRepository,
@@ -10,8 +18,8 @@ from chronicler.core.sqlite import (
 from tests.services import build_services
 
 
-async def _service(tmp_path):
-    db_manager = DatabaseManager(tmp_path)
+async def _service(tmp_path, **options):
+    db_manager = DatabaseManager(tmp_path, **options)
     await db_manager.init_archive()
     session = db_manager.get_archive_session()
     repo = SQLiteChronicleRepository(session)
@@ -66,8 +74,6 @@ async def test_rows_registered_before_the_audio_rule_are_tidied(tmp_path):
     Listing used to register every file. A stray row would otherwise linger as a missing
     track; one that was transcribed stays, since its lines name it.
     """
-    from chronicler.core.sqlite import SQLiteAudioSourceRepository
-
     db_manager, session, service, chronicle = await _service(tmp_path)
     try:
         for name in ["gm.wav", "desktop.ini", "call.3gp"]:
@@ -88,6 +94,134 @@ async def test_rows_registered_before_the_audio_rule_are_tidied(tmp_path):
             "call.3gp",
             "gm.wav",
         ]
+    finally:
+        await session.close()
+        await db_manager.close_all()
+
+
+@asynccontextmanager
+async def _another_connection_writing(db_manager, chronicle_id):
+    """A write that has not committed, from outside this DatabaseManager's own write lock."""
+    path = db_manager.workspace_path / "chronicles" / str(chronicle_id) / "project.db"
+    connection = sqlite3.connect(path, isolation_level=None)
+    try:
+        connection.execute("BEGIN IMMEDIATE")
+        yield
+    finally:
+        connection.close()
+
+
+class TestWhileTheDatabaseIsBusy:
+    """Ticket 096: one new file that could not be registered hid every track."""
+
+    @pytest_asyncio.fixture
+    async def workspace(self, tmp_path):
+        db_manager, session, service, chronicle = await _service(tmp_path, busy_timeout=0.1)
+        _add_track(db_manager, chronicle.id, "gm.wav")
+        await service.sources.list_audio_sources(chronicle.id)
+        await service.sources.assign_speaker(chronicle.id, "gm.wav", "GM")
+        yield db_manager, service.sources, chronicle.id
+        await session.close()
+        await db_manager.close_all()
+
+    @pytest.mark.asyncio
+    async def test_a_new_track_is_listed_as_not_registered_yet(self, workspace):
+        db_manager, sources, chronicle_id = workspace
+        added = _add_track(db_manager, chronicle_id, "a new one.wav")
+
+        async with _another_connection_writing(db_manager, chronicle_id):
+            new, known = await sources.list_audio_sources(chronicle_id)
+
+        assert (new.filename, new.registered, new.missing) == ("a new one.wav", False, False)
+        assert new.path == str(added)
+        assert (known.filename, known.registered, known.speaker_name) == ("gm.wav", True, "GM")
+
+    @pytest.mark.asyncio
+    async def test_the_next_listing_registers_it(self, workspace):
+        db_manager, sources, chronicle_id = workspace
+        _add_track(db_manager, chronicle_id, "player.wav")
+        async with _another_connection_writing(db_manager, chronicle_id):
+            await sources.list_audio_sources(chronicle_id)
+
+        first = await sources.list_audio_sources(chronicle_id)
+        second = await sources.list_audio_sources(chronicle_id)
+
+        assert [s.registered for s in first] == [True, True]
+        assert [s.id for s in first] == [s.id for s in second]
+
+    @pytest.mark.asyncio
+    async def test_a_replaced_file_already_shows_its_new_content(self, workspace):
+        """Otherwise a transcription of the old file would still read as done."""
+        db_manager, sources, chronicle_id = workspace
+        (before,) = await sources.list_audio_sources(chronicle_id)
+        async with db_manager.transaction(chronicle_id) as project:
+            await SQLiteAudioSourceRepository(project).mark_transcribed(
+                "gm.wav", before.content_hash, "en", "base"
+            )
+        _add_track(db_manager, chronicle_id, "gm.wav", b"another recording")
+
+        async with _another_connection_writing(db_manager, chronicle_id):
+            (track,) = await sources.list_audio_sources(chronicle_id)
+
+        assert track.id == before.id
+        assert track.speaker_name == "GM"
+        assert not track.is_transcribed
+
+    @pytest.mark.asyncio
+    async def test_a_row_that_should_go_is_not_shown(self, workspace):
+        db_manager, sources, chronicle_id = workspace
+        async with db_manager.transaction(chronicle_id) as project:
+            await SQLiteAudioSourceRepository(project).register("desktop.ini", "h", 5)
+
+        async with _another_connection_writing(db_manager, chronicle_id):
+            listed = await sources.list_audio_sources(chronicle_id)
+
+        assert [s.filename for s in listed] == ["gm.wav"]
+
+    @pytest.mark.asyncio
+    async def test_any_other_failure_is_still_raised(self, workspace):
+        db_manager, sources, chronicle_id = workspace
+        _add_track(db_manager, chronicle_id, "player.wav")
+        failure = OperationalError("INSERT", {}, Exception("disk I/O error"))
+
+        with (
+            patch.object(SQLiteAudioSourceRepository, "register", side_effect=failure),
+            pytest.raises(OperationalError, match="disk I/O error"),
+        ):
+            await sources.list_audio_sources(chronicle_id)
+
+
+@pytest.mark.asyncio
+async def test_listing_unchanged_tracks_does_not_wait_for_a_running_write(tmp_path):
+    """Nothing has to be registered, so it only reads and needs no write lock."""
+    db_manager, session, service, chronicle = await _service(tmp_path)
+    try:
+        _add_track(db_manager, chronicle.id, "gm.wav")
+        await service.sources.list_audio_sources(chronicle.id)
+
+        async with db_manager.transaction(chronicle.id):
+            listed = await asyncio.wait_for(
+                service.sources.list_audio_sources(chronicle.id), timeout=2
+            )
+
+        assert [s.filename for s in listed] == ["gm.wav"]
+    finally:
+        await session.close()
+        await db_manager.close_all()
+
+
+@pytest.mark.asyncio
+async def test_a_track_that_is_not_registered_yet_can_be_given_a_speaker(tmp_path):
+    db_manager, session, service, chronicle = await _service(tmp_path)
+    try:
+        _add_track(db_manager, chronicle.id, "gm.wav")
+
+        assigned = await service.sources.assign_speaker(chronicle.id, "gm.wav", "GM")
+        (listed,) = await service.sources.list_audio_sources(chronicle.id)
+
+        assert (assigned.id, assigned.speaker_name) == (listed.id, "GM")
+        with pytest.raises(KeyError):
+            await service.sources.assign_speaker(chronicle.id, "../elsewhere.wav", "GM")
     finally:
         await session.close()
         await db_manager.close_all()
