@@ -325,7 +325,7 @@ but nothing blocks it, so it can be taken at any time.
 
 - [x] [092-L20 An API key with a non-ASCII character gives a 500](092-L20_non_ascii_api_key.md) · low · XS
 
-- [ ] [093-P7 Copying a large audio file freezes the app](093-P7_file_copies_block_event_loop.md) · low · S
+- [x] [093-P7 Copying a large audio file freezes the app](093-P7_file_copies_block_event_loop.md) · low · S
 
 ### Wave 13: simplify what has grown
 
