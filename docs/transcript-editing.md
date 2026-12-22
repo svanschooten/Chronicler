@@ -1,7 +1,7 @@
 # Transcript editing
 
-`chronicler/desktop/views/transcript/editor.py`, `TranscriptService.update_line` /
-`delete_line`, `SQLiteTranscriptRepository.update_line` / `delete_line`
+`editor.py`, `line_rows.py` and `line_saves.py` in `chronicler/desktop/views/transcript/`,
+`TranscriptService.update_line` / `delete_line`, `SQLiteTranscriptRepository.update_line` / `delete_line`
 
 Everything around the transcript got rich before the transcript itself did: you could
 normalise, transcribe, clean, summarise, export and record, and you could not fix a
@@ -85,6 +85,12 @@ picked.
 
 A failed save reverts the field to what is still on disk and says why. Leaving the typed
 text visible after a failed write is the worse option: it looks saved.
+
+Closing a field starts its save and shows the new value at once, so two saves of one field can
+overlap. `LineSaves` (`line_saves.py`) keeps track of them: nothing is put back until the
+field's last running save ends, and then the line gets the value the database is known to
+hold. Paging and finishing wait for every running save. It has no Flet import, so these rules
+have tests of their own; the editor gives it a function that saves and is told what to show.
 
 Editing one line does **not** reload the list. Reloading would throw away the caret
 position and the scroll position on every edit.

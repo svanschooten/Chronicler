@@ -339,7 +339,7 @@ Internal only, apart from 096. These move code that wave 12 fixes, so they come 
 
 - [x] [097-S19 List the services in one place](097-S19_one_service_list.md) · low · S
 
-- [ ] [098-S20 Split the transcript editor](098-S20_split_transcript_editor.md) · low · M
+- [x] [098-S20 Split the transcript editor](098-S20_split_transcript_editor.md) · low · M
 
 ### Wave 14: waiting on a decision
 

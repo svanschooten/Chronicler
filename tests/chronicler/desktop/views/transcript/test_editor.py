@@ -8,12 +8,8 @@ import pytest
 
 from chronicler.core.models import Chronicle, TranscriptLine
 from chronicler.desktop.theme import theme_colors
-from chronicler.desktop.views.transcript.editor import (
-    WINDOW_SIZE,
-    LinePager,
-    LineRow,
-    TranscriptEditor,
-)
+from chronicler.desktop.views.transcript.editor import TranscriptEditor
+from chronicler.desktop.views.transcript.line_rows import WINDOW_SIZE, LinePager, LineRow
 from chronicler.desktop.views.transcript.style import TRANSCRIPT_STYLE
 from chronicler.i18n import set_locale, t
 from tests.chronicler.desktop.controls import find_controls
@@ -913,8 +909,7 @@ class TestEditingText:
         with pytest.raises(asyncio.CancelledError):
             await saving
 
-        assert editor._saves == {}
-        assert not editor._running
+        await asyncio.wait_for(editor.saves.wait_for_all(), timeout=1)
 
         service.update_line.side_effect = None
         service.update_line.return_value = None

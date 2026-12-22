@@ -27,6 +27,20 @@ holds the problem and its evidence.
 | Audit 1-4 | The code audit's first four waves: tickets 001-028, 067 and 068, see below | 2026-11-10 |
 | Audit 5-11 | Quick fixes, safety and search, progress and restore, then a transcript editor that reads like the transcript: see below | 2026-11-17 |
 
+## Wave 13, simplify (2026-12-22)
+
+* Code that only tests used is gone, and comments no longer describe a container that was
+  removed or count four services (094).
+* `DatabaseManager` keeps engines, sessions, transactions and paths. Migrations and file
+  checks moved to `core/schema.py`, snapshots and restore to `core/snapshots.py` (095).
+* The sources panel lists every track on disk while the database is busy, with a new one
+  marked as not registered yet, and shows a failed load as an error instead of "No audio
+  sources yet" (096).
+* A new service is one field in `Services` and one line in `local_services`: the server, the
+  thin client and the lookup follow those fields (097).
+* The transcript editor's save rules are in `LineSaves`, tested without a window, and its rows
+  and pager in `line_rows.py` (098).
+
 ## Wave 12, reliability (2026-12-21)
 
 * A retried import or summary no longer saves its result twice, and *Run again* on a finished

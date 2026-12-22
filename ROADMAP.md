@@ -3,9 +3,8 @@
 Where Chronicler goes next. What has landed is in [CHANGELOG.md](CHANGELOG.md).
 
 **Concrete work is in [tickets/](tickets/README.md)**, which also gives the order to take
-it in. As of 2026-12-21 two waves are left:
+it in. As of 2026-12-22 one wave is left:
 
-- **Wave 13, simplify:** dead code, and splitting what has grown too large (094-098).
 - **Wave 14, waiting on a decision:** retiring the PyInstaller build (059).
 
 Everything below is direction without a ticket yet. When one is picked up, it gets a
