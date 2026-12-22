@@ -302,6 +302,7 @@ MESSAGES = {
         "empty": "No audio sources yet.",
         "load_failed": "Error loading audio sources: {error}",
         "not_registered": "Not registered yet",
+        "unread": "Database busy, refresh for details",
         "no_speaker": "No speaker",
         "missing": "Missing",
         "missing_cannot_transcribe": "'{name}' is no longer on disk.",

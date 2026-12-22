@@ -100,12 +100,15 @@ async def test_rows_registered_before_the_audio_rule_are_tidied(tmp_path):
 
 
 @asynccontextmanager
-async def _another_connection_writing(db_manager, chronicle_id):
-    """A write that has not committed, from outside this DatabaseManager's own write lock."""
+async def _another_connection_writing(db_manager, chronicle_id, lock="IMMEDIATE"):
+    """
+    A write that has not committed, from outside this DatabaseManager's own write lock. An
+    EXCLUSIVE lock keeps readers out too, as SQLite does once a write outgrows its cache.
+    """
     path = db_manager.workspace_path / "chronicles" / str(chronicle_id) / "project.db"
     connection = sqlite3.connect(path, isolation_level=None)
     try:
-        connection.execute("BEGIN IMMEDIATE")
+        connection.execute(f"BEGIN {lock}")
         yield
     finally:
         connection.close()
@@ -177,6 +180,35 @@ class TestWhileTheDatabaseIsBusy:
             listed = await sources.list_audio_sources(chronicle_id)
 
         assert [s.filename for s in listed] == ["gm.wav"]
+
+    @pytest.mark.asyncio
+    async def test_tracks_are_listed_when_the_rows_cannot_be_read(self, workspace):
+        """Whether they are registered is not known then, so they do not claim either."""
+        db_manager, sources, chronicle_id = workspace
+        added = _add_track(db_manager, chronicle_id, "a new one.wav")
+
+        async with _another_connection_writing(db_manager, chronicle_id, lock="EXCLUSIVE"):
+            busy = await sources.list_audio_sources(chronicle_id)
+        after = await sources.list_audio_sources(chronicle_id)
+
+        assert [(s.filename, s.registered) for s in busy] == [
+            ("a new one.wav", None),
+            ("gm.wav", None),
+        ]
+        assert busy[0].path == str(added)
+        assert not any(s.missing for s in busy)
+        assert [(s.registered, s.speaker_name) for s in after] == [(True, None), (True, "GM")]
+
+    @pytest.mark.asyncio
+    async def test_a_failed_read_that_is_not_a_lock_is_raised(self, workspace):
+        _, sources, chronicle_id = workspace
+        failure = OperationalError("SELECT", {}, Exception("disk I/O error"))
+
+        with (
+            patch.object(SQLiteAudioSourceRepository, "list_sources", side_effect=failure),
+            pytest.raises(OperationalError, match="disk I/O error"),
+        ):
+            await sources.list_audio_sources(chronicle_id)
 
     @pytest.mark.asyncio
     async def test_any_other_failure_is_still_raised(self, workspace):

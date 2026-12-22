@@ -189,6 +189,16 @@ class TestRowStatus:
         assert "Not registered yet" not in known
 
     @pytest.mark.asyncio
+    async def test_a_track_whose_row_could_not_be_read_claims_nothing(self, panel_with):
+        """Its speaker is unknown, which is not the same as having none."""
+        panel, _ = panel_with([source(registered=None)])
+
+        await panel.load()
+
+        status = panel.source_list.controls[0].controls[0].controls[1].value
+        assert status == "Database busy, refresh for details"
+
+    @pytest.mark.asyncio
     async def test_a_missing_file_is_flagged(self, panel_with):
         panel, _ = panel_with([source(missing=True)])
 

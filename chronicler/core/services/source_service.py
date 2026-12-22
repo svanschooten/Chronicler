@@ -42,6 +42,18 @@ def _is_stray(row: AudioSource) -> bool:
     return not is_audio_track(row.filename) and row.transcription_state != SourceState.DONE
 
 
+def _unread(name: str, content: Content, directory: Path) -> AudioSource:
+    """A track on disk whose row could not be read, so what the row says is not known."""
+    content_hash, size_bytes = content
+    return AudioSource(
+        filename=name,
+        content_hash=content_hash,
+        size_bytes=size_bytes,
+        path=str(directory / name),
+        registered=None,
+    )
+
+
 def _as_if_registered(
     known: dict[str, AudioSource], changed: dict[str, Content]
 ) -> list[AudioSource]:
@@ -103,16 +115,23 @@ class SourceService:
         is dropped unless it was transcribed: then its lines name it, so it stays, and reads
         as missing only when the file itself is gone.
 
-        Only a difference is written. If the database is too busy for that, the list still
-        shows what is on disk, and the next call registers it.
+        Only a difference is written. If the database is too busy for that, or even to be
+        read, the list still shows what is on disk, and the next call registers it.
         """
         files = await self._source_files(chronicle_id)
         present = {path.name for path in files}
         tracks = await asyncio.to_thread(_contents, _tracks_among(files))
-        async with await self.db_manager.get_project_session(
-            chronicle_id, must_exist=True
-        ) as session:
-            rows = await SQLiteAudioSourceRepository(session).list_sources()
+        try:
+            async with await self.db_manager.get_project_session(
+                chronicle_id, must_exist=True
+            ) as session:
+                rows = await SQLiteAudioSourceRepository(session).list_sources()
+        except OperationalError as error:
+            if not is_busy(error):
+                raise
+            logger.warning(f"Listing the sources of {chronicle_id} unread: {error.orig}")
+            directory = await self.sources_dir(chronicle_id)
+            return [_unread(name, content, directory) for name, content in tracks.items()]
         known = {row.filename: row for row in rows}
 
         changed = {

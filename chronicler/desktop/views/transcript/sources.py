@@ -81,6 +81,8 @@ class SourcesPanel(ft.Column):
         await self.load()
 
     def _status_line(self, source: AudioSource) -> str:
+        if source.registered is None:
+            return t("sources.unread")
         parts = [source.speaker_name or t("sources.no_speaker")]
         if source.missing:
             parts.append(t("sources.missing"))

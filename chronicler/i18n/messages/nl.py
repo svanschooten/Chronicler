@@ -304,6 +304,7 @@ MESSAGES = {
         "empty": "Nog geen audiobronnen.",
         "load_failed": "Fout bij laden van audiobronnen: {error}",
         "not_registered": "Nog niet geregistreerd",
+        "unread": "Database bezet, vernieuw voor details",
         "no_speaker": "Geen spreker",
         "missing": "Ontbreekt",
         "missing_cannot_transcribe": "'{name}' staat niet meer op schijf.",
