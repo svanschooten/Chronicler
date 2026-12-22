@@ -1,7 +1,7 @@
 # Components in Settings: design
 
-Status: proposed 2026-12-22, waiting for approval. Two tickets: 101 (install) and 102
-(remove), built in that order.
+Status: agreed 2026-12-22. Built by tickets 102-105 in wave 15 of
+[tickets/README.md](../../../tickets/README.md).
 
 ## Why
 
@@ -46,10 +46,14 @@ to what is there. When it fails, the reason is shown and nothing changes.
 a component that is loaded cannot be unloaded. Until then it can be undone by installing it
 again.
 
-- Normalization comes with transcription. While transcription is installed it says so and has
-  no Remove button. Removing transcription keeps normalization.
 - Only in a release. In a source install the components belong to the user's own Python
   environment, so there is no Remove button.
+
+**Transcription and normalization are separate**, because they are separate steps. Installing
+one does not show the other as installed, although transcription brings the packages that
+normalization needs. Adding the second one is then instant, and removing one keeps what the
+other needs. A source install cannot tell them apart: there, what can be imported counts as
+installed.
 
 **Thin client:** only Recording is listed. The rest runs on the server, and those tooltips
 keep saying that it is not available there.
@@ -64,11 +68,13 @@ running process all loaded, also with numpy and av already in use from an earlie
 
 - The code that installs a set moves from `scripts/runtime/launcher.py` into the app, as
   `chronicler/core/components.py`. The app and the terminal command both use it.
+- A record next to the active set says which components were asked for. The packages in the
+  set cannot say it, since transcription and normalization share them.
 - After an install the new set is put on the import path and the app asks again what the
   service layer can do, so buttons change without a restart.
 - Removing makes a set of what is left and makes that the active one.
 - Every set is a full copy, up to about 400 MB, and the old ones are never deleted today.
-  At startup, sets that are not active are deleted (102), but never one that another running
+  At startup, sets that are not active are deleted (105), but never one that another running
   Chronicler uses, such as a server on the same machine.
 
 ## Approaches
