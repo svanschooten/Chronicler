@@ -913,8 +913,7 @@ class TestEditingText:
         with pytest.raises(asyncio.CancelledError):
             await saving
 
-        assert editor._saves == {}
-        assert not editor._running
+        await asyncio.wait_for(editor.saves.wait_for_all(), timeout=1)
 
         service.update_line.side_effect = None
         service.update_line.return_value = None

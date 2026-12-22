@@ -27,6 +27,7 @@ from chronicler.core.services.transcript_service import TranscriptService
 from chronicler.core.sqlite.known_speaker_repository import normalize_speaker_name
 from chronicler.desktop.dialogs import confirm
 from chronicler.desktop.theme import ThemeColors
+from chronicler.desktop.views.transcript.line_saves import LineSaves
 from chronicler.desktop.views.transcript.style import TRANSCRIPT_STYLE, TRANSCRIPT_TEXT_SIZE
 from chronicler.desktop.widgets import DETACHED, MENU_HEIGHT, repaint
 from chronicler.i18n import format_count, t
@@ -107,18 +108,6 @@ class LinePager(ft.Row):
             self.label.value = t("transcript.line_window", **counts)
         self.first_button.disabled = self.previous_button.disabled = start == 0
         self.next_button.disabled = self.last_button.disabled = start + WINDOW_SIZE >= total
-
-
-@dataclass
-class _Saves:
-    """
-    The saves still running for one field of one line, and the value the database is
-    known to hold: what the last save to succeed wrote, or what the line held before
-    the first of them started.
-    """
-
-    confirmed: str | None
-    pending: int = 0
 
 
 TEXT = "text"
@@ -321,10 +310,7 @@ class TranscriptEditor(ft.Column):
         self.lines: dict[str, TranscriptLine] = {}
         self.rows: dict[str, LineRow] = {}
         self.open: _Open | None = None
-        # Keyed by (field, line id). See `_start_save`.
-        self._saves: dict[tuple[str, str], _Saves] = {}
-        # Every save still running, whoever started it. See `save_unsaved`.
-        self._running: set[asyncio.Task[bool]] = set()
+        self.saves = LineSaves(self._save, self._settled)
         self.ordered: list[TranscriptLine] = []
         self.speakers: list[str] = []
         self.window_start = 0
@@ -576,7 +562,7 @@ class TranscriptEditor(ft.Column):
         await self.close_open(save=False)
         if line is None:
             return
-        if await self._start_save(line, "speaker_name", name):
+        if await self.saves.start(line, "speaker_name", name):
             self._learn_speaker(line.speaker_name or name)
 
     def _is_open(self, control: ft.Control) -> bool:
@@ -611,7 +597,7 @@ class TranscriptEditor(ft.Column):
         if save and line is not None and opened.part == TEXT:
             typed = opened.control.value or ""
             if typed != line.text:
-                pending = self._start_save(line, "text", typed)
+                pending = self.saves.start(line, "text", typed)
         if row is not None and line is not None:
             row.show_line(line)
             repaint(row)
@@ -628,8 +614,7 @@ class TranscriptEditor(ft.Column):
         database before that save had written to it.
         """
         await self.close_open(save=True)
-        while self._running:
-            await asyncio.wait(set(self._running))
+        await self.saves.wait_for_all()
 
     async def text_submitted(self, e) -> None:
         """Enter saves and closes; Shift+Enter is a newline (`shift_enter`)."""
@@ -639,8 +624,8 @@ class TranscriptEditor(ft.Column):
     async def text_blurred(self, e) -> None:
         """
         A blur fires whether or not anything was typed; `close_open` ignores unchanged
-        text. See `_start_save` for when the line takes the new text, and how a failure
-        is undone.
+        text. See `LineSaves.start` for when the line takes the new text, and how a
+        failure is undone.
         """
         if self._is_open(e.control):
             await self.close_open(save=True)
@@ -659,7 +644,7 @@ class TranscriptEditor(ft.Column):
         if not chosen or chosen == line.speaker_name:
             return
 
-        saved = await self._start_save(line, "speaker_name", chosen)
+        saved = await self.saves.start(line, "speaker_name", chosen)
         if saved:
             self._learn_speaker(line.speaker_name or chosen)
 
@@ -765,59 +750,14 @@ class TranscriptEditor(ft.Column):
 
     # Saving
 
-    def _start_save(self, line: TranscriptLine, field: str, value: str) -> Awaitable[bool]:
+    def _settled(self, line: TranscriptLine, field: str, confirmed: str | None) -> None:
         """
-        Puts `value` on the line now, starts the save and returns it to await. It runs
-        as a task, so `save_unsaved` can wait for it from another handler.
-
-        The line takes the value before the save runs, not after. Closing a field shows
-        the line's text at once, and built from the old text it would show the edit as
-        lost. Paging waits for running saves (`save_unsaved`), but a row rebuilt any
-        other way while a save runs is built from the line too.
-
-        That makes a failure harder to undo: by the time one save fails, a later edit of
-        the same field may have been saved, or still be running. So nothing is put back
-        until the field's last running save ends, and then the line and its row get the
-        value the database is known to hold.
-        """
-        key = (field, str(line.id))
-        saves = self._saves.get(key)
-        if saves is None:
-            saves = self._saves[key] = _Saves(confirmed=getattr(line, field))
-        saves.pending += 1
-        setattr(line, field, value)
-        task = asyncio.create_task(self._finish_save(line, field, value, saves))
-        self._running.add(task)
-        task.add_done_callback(self._running.discard)
-        return task
-
-    async def _finish_save(
-        self, line: TranscriptLine, field: str, value: str, saves: _Saves
-    ) -> bool:
-        stored: str | None = None
-        try:
-            stored = await self._save(line, **{field: value})
-        finally:
-            # Also when the save is cancelled, or the field's next save would count this
-            # one as still running and never settle.
-            saves.pending -= 1
-            if stored is not None:
-                saves.confirmed = stored
-            if saves.pending == 0:
-                self._saves.pop((field, str(line.id)), None)
-        if saves.pending == 0:
-            self._settle(line, field, saves.confirmed)
-        return stored is not None
-
-    def _settle(self, line: TranscriptLine, field: str, confirmed: str | None) -> None:
-        """
-        Gives the line, and the row showing it, the value the database holds. The row is
-        looked up again rather than taken from the event: by now the window may have
-        moved and come back. A reload during the save may also have replaced the line
-        object. If that part is open again, its control is corrected instead.
+        Gives the row showing the line the value the database holds. The row is looked up
+        again rather than taken from the event: by now the window may have moved and come
+        back. A reload during the save may also have replaced the line object. If that
+        part is open again, its control is corrected instead.
         """
         key = str(line.id)
-        setattr(line, field, confirmed)
         current = self.lines.get(key)
         if current is not None and current is not line:
             setattr(current, field, confirmed)
@@ -835,7 +775,7 @@ class TranscriptEditor(ft.Column):
         row.show_line(shown)
         repaint(row)
 
-    async def _save(self, line: TranscriptLine, **changes) -> str | None:
+    async def _save(self, line: TranscriptLine, field: str, value: str) -> str | None:
         """
         Returns the value the database now holds, or None when the save failed. For a
         speaker that is the chronicle's spelling, which may differ in case from what was
@@ -844,9 +784,10 @@ class TranscriptEditor(ft.Column):
         The failure names the line by its time: closing the field is what starts a save,
         so by the time it fails the row may no longer be on screen.
         """
-        field, value = next(iter(changes.items()))
         try:
-            saved = await self.transcript_service.update_line(self.chronicle.id, line.id, **changes)
+            saved = await self.transcript_service.update_line(
+                self.chronicle.id, line.id, **{field: value}
+            )
         except Exception as error:
             logger.exception("Could not save a transcript line")
             self.show_snackbar(
