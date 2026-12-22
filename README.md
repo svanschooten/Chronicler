@@ -339,8 +339,7 @@ normalization, recording and the server are components, installed once from a te
 ./Chronicler components install transcription normalization recording server
 ```
 
-On Windows use `Chronicler-cli.exe` instead of `./Chronicler`. Name every component you
-use: the command replaces the set that was active. See
+On Windows use `Chronicler-cli.exe` instead of `./Chronicler`. See
 [docs/runtime-build.md](docs/runtime-build.md), also for building one locally and for
 cutting a release.
 
