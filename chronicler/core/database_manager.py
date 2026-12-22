@@ -292,6 +292,7 @@ class DatabaseManager:
         self._closes: dict[str, int] = {}
         self._migration_lock = asyncio.Lock()
         self._chronicle_locks: dict[str, asyncio.Lock] = {}
+        self._write_locks: dict[str, asyncio.Lock] = {}
         self._workspace_lock = WorkspaceLock(workspace_path)
 
     async def init_archive(self):
@@ -454,10 +455,15 @@ class DatabaseManager:
         """
         One project database transaction: committed when the block ends, rolled back if it
         raises. Do not call `commit` inside it.
+
+        Holds the chronicle's write lock from before the database is opened until after the
+        commit, so a restore cannot replace the file in between. Never open a second one on
+        the same chronicle inside it: that would wait for itself. See docs/storage.md.
         """
-        session = await self.get_project_session(chronicle_id, must_exist=must_exist)
-        async with session, session.begin():
-            yield session
+        async with self._write_lock(str(chronicle_id)):
+            session = await self.get_project_session(chronicle_id, must_exist=must_exist)
+            async with session, session.begin():
+                yield session
 
     async def _project_engine(
         self, chronicle_id: str, custom_path: Path | None = None
@@ -479,6 +485,9 @@ class DatabaseManager:
 
     def _chronicle_lock(self, chronicle_id: str) -> asyncio.Lock:
         return self._chronicle_locks.setdefault(chronicle_id, asyncio.Lock())
+
+    def _write_lock(self, chronicle_id: str) -> asyncio.Lock:
+        return self._write_locks.setdefault(chronicle_id, asyncio.Lock())
 
     async def _open_project_engine(
         self, chronicle_id: str, custom_path: Path | None
@@ -591,13 +600,14 @@ class DatabaseManager:
         Replaces the chronicle's database with one of its snapshots.
 
         The state being replaced is snapshotted first (kind `restore`), so a restore can be
-        undone like anything else. The chronicle's own lock is held from closing the engine
-        to the swap, and `_project_engine` takes it too: the transcript view loads three
-        panels at once, and any of them would otherwise reopen the file in between. The
-        restored file is indexed before anything can open it. Raises LookupError for a name
-        that is not one of this chronicle's snapshots, and LinkRefusedError for one a newer
-        Chronicler wrote. Whatever still has a session open on the file can make the swap
-        fail on Windows, after a few retries.
+        undone like anything else. A write that is still running is waited for, and so is in
+        that snapshot. The chronicle's own lock is held from closing the engine to the swap,
+        and `_project_engine` takes it too: the transcript view loads three panels at once,
+        and any of them would otherwise reopen the file in between. The restored file is
+        indexed before anything can open it. Raises LookupError for a name that is not one of
+        this chronicle's snapshots, and LinkRefusedError for one a newer Chronicler wrote.
+        Whatever still has a session open on the file can make the swap fail on Windows,
+        after a few retries.
         """
         key = str(chronicle_id)
         path = await self.project_path_for(key, must_exist=True)
@@ -612,7 +622,9 @@ class DatabaseManager:
             raise LookupError(f"No snapshot {snapshot_name!r} for chronicle {key}")
         await asyncio.to_thread(check_linkable_project, snapshot)
 
-        async with self._chronicle_lock(key):
+        # Always in this order: `transaction` opens the engine, which takes the second lock,
+        # while it holds the first.
+        async with self._write_lock(key), self._chronicle_lock(key):
             await self.close_project(key)
             if live.is_file():
                 prefix = f"before-restore-{key}-"
