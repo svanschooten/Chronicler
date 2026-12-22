@@ -77,6 +77,33 @@ MESSAGES = {
         },
         "extras": {
             "title": "Optionele onderdelen",
+            "checking": "Controleren...",
+            "waiting": "Wacht...",
+            "installing": "Installeren...",
+            "installed": "Geïnstalleerd",
+            "outdated": "Update beschikbaar",
+            "updated": "Bijgewerkt na een herstart",
+            "update": "Bijwerken",
+            "update_title": "De onderdelen bijwerken?",
+            "update_confirm": (
+                "Alle geïnstalleerde onderdelen worden samen bijgewerkt. Dit downloadt "
+                "maximaal {size}. De nieuwe versies werken na een herstart."
+            ),
+            "removing": "Verwijderen...",
+            "removed": "Verwijderd na een herstart",
+            "remove": "Verwijderen",
+            "undo": "Ongedaan maken",
+            "remove_title": "{name} verwijderen?",
+            "remove_confirm": (
+                "Het blijft werken tot Chronicler opnieuw start. "
+                "Je kunt het altijd weer installeren."
+            ),
+            "by_hand": (
+                "Chronicler kan in deze Python-omgeving geen pakketten installeren. In een "
+                "terminal:"
+            ),
+            "confirm_title": "{name} installeren?",
+            "confirm": "Dit downloadt {size}. Je kunt ondertussen doorwerken.",
             "auto_install": "Installeren zonder te vragen",
             "auto_install_description": (
                 "Download en installeer een optioneel onderdeel zodra een functie "
@@ -402,17 +429,36 @@ MESSAGES = {
         "plaintext_title": "Transcript exporteren als platte tekst",
     },
     "extras": {
-        "title": "Extra onderdeel nodig",
-        "message": (
-            "{purpose} heeft een onderdeel nodig dat nog niet is geïnstalleerd: "
-            "{requirement} ({size} download). Nu installeren?"
+        "not_installed": (
+            "{name} is niet geïnstalleerd. Je kunt dit installeren in Instellingen, "
+            "onder Optionele onderdelen."
         ),
-        "remember": "Optionele onderdelen zonder vragen installeren",
         "not_now": "Niet nu",
         "install": "Installeren",
         "installing": "{name} wordt geïnstalleerd ({size})...",
         "installed": "{name} is klaar voor gebruik",
-        "failed": "Kan {name} niet installeren: {error}",
+        "install_failed": (
+            "{name} kon niet worden geïnstalleerd: {error}\n"
+            "De volledige reden staat in Instellingen, onder Optionele onderdelen."
+        ),
+        "updated": (
+            "De onderdelen zijn bijgewerkt. Start Chronicler opnieuw voor de nieuwe versies."
+        ),
+        "removed": "{name} is weg zodra Chronicler opnieuw start",
+        "remove_failed": (
+            "{name} kon niet worden verwijderd: {error}\n"
+            "De volledige reden staat in Instellingen, onder Optionele onderdelen."
+        ),
+        "system_library": (
+            "Opnemen heeft ook PortAudio nodig, en dat kan Chronicler niet installeren. "
+            "In een terminal:"
+        ),
+        "names": {
+            "transcription": "Transcriptie",
+            "normalization": "Normalisatie",
+            "recording": "Opnemen",
+            "server": "Server",
+        },
         "purposes": {
             "transcription": "Audio transcriberen met Whisper",
             "normalization": "Het volume van een audiobron normaliseren",
@@ -422,8 +468,6 @@ MESSAGES = {
         },
         "notes": {
             "transcription": "Het Whisper-model wordt apart gedownload bij het eerste gebruik.",
-            "llm": "Alleen nodig voor lokale modellen; een externe gateway niet.",
-            "recording": "sounddevice is een koppeling, geen pakket: PortAudio is nodig.",
         },
     },
     "wizard": {

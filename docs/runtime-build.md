@@ -70,7 +70,12 @@ already provide.
 ```bash
 python scripts/runtime/locks.py            # after a pyproject.toml change; keeps existing pins
 python scripts/runtime/locks.py --upgrade  # move everything to the newest allowed versions
+python scripts/runtime/locks.py --upgrade-package av==18.1.1  # move only this one; can be repeated
 ```
+
+Nothing warns when a locked version is withdrawn from PyPI or gets a security advisory: pip
+installs a hash-pinned version even when it is yanked, and Dependabot does not read these
+locks. Update just that package then, to the version with the fix, so a fix release does not also change everything else.
 
 The CI job *Runtime Locks Are Current* runs `--check` and fails when the committed locks no
 longer match `pyproject.toml`. uv resolves for Windows from Linux, so one runner checks both.
@@ -92,10 +97,13 @@ feature; an OpenAI-compatible server such as Ollama needs nothing.
 
 ## Components
 
-Until the component manager is part of the app, installing is a command line:
+`chronicler/core/components.py` installs and activates components. The settings page
+uses it ([optional-extras.md](optional-extras.md#the-settings-page)), and so does the command
+line, a thin layer in `scripts/runtime/launcher.py`:
 
 ```bash
 ./Chronicler components install transcription normalization recording server
+./Chronicler components remove server
 ./Chronicler components where
 ```
 
@@ -106,23 +114,67 @@ needs. Without it, server mode exits with the command to install it rather than 
 traceback.
 
 The command adds to what is installed: after `components install transcription`,
-`components install server` leaves both. What is there is read from the active set itself, by
-the modules each component is for (`launcher.installed()`), so it also works after an update
-that brought newer locks. Installing transcription counts as having normalization too, since
-it brings the same packages; a component that another one covers is left out of the set, so
-asking for either of them again installs nothing.
+`components install server` leaves both, also after an update that brought newer locks.
 
-There is no command to remove one. Delete the `components` folder
-([where it lives](#where-it-lives-on-disk)) and install the ones to keep.
+Transcription and normalization are separate components, but transcription brings every
+package normalization needs. So the packages cannot tell what the user asked for, and
+`installed.json` next to the active set does (`components.installed()`). In a release
+`extras.is_available()` follows it: with only transcription installed, normalization is not
+available. Adding it then changes the record and downloads nothing, because a component that
+another one covers is left out of the set.
+
+A set from a version without that record (1.2.4 and earlier), or a record about another set,
+is read by the modules each component is for. There transcription counts as having
+normalization too.
+
+### Removing
+
+`components remove` and the settings page make a set of the components that are left and make
+that the active one. When that fails, the old set stays active. Making it can download
+packages again, when pip's own cache no longer has them.
+
+A process that runs keeps the set it started with, since loaded code cannot be unloaded. There
+`components.available()` still has the removed component, and it works until the restart.
+Installing it again before then uses the old set and downloads nothing, unless there is no set
+of exactly these components: after removing two and bringing back one, or after an update with
+newer locks.
+
+Transcription and normalization are removed separately. Removing normalization next to
+transcription frees no space, because transcription needs the same packages.
+
+### Cleaning up
+
+Every set is a full copy, up to about 400 MB. At startup the launcher runs
+`components.clean_up()` in the background. It deletes the sets that are not active, and what an
+interrupted install or clean-up left.
+
+- A set that another Chronicler uses stays, such as that of a server on the same machine. Each
+  process keeps the `.in-use` file in its set open with a shared lock. On Windows the open file
+  is enough: it keeps the folder from being renamed. 1.2.4 does not do this yet, so restart a
+  1.2.4 that is still running after an update.
+- A set is renamed before it is deleted. A set that is there is used as it is, so an
+  interrupted deletion must not leave half of one under its own name.
+- Nothing is cleaned up while an install runs.
 
 The set of requested components is installed with pip `--target` into a staging directory
 named after a hash of their locks, and only renamed into place when pip succeeded - so a
 failed or interrupted install never leaves a half-populated directory behind. An `active`
 pointer names the set in use, and the launcher appends it to `sys.path` before Chronicler
-starts. Appending, not prepending: the runtime's own packages always win.
+starts. Appending, not prepending: the runtime's own packages always win. An install does the
+same in the running process, so a new component works without a restart.
+
+One install runs at a time, also between the app and a terminal, since both would use the
+same staging directory. A second one fails with a message. `.install.lock` in the
+`components` folder is an OS lock, so it goes away with the process that holds it.
 
 Because the directory is keyed by the locks rather than the app version, an update whose
 locks did not change reuses what is already installed.
+
+After an update with newer locks the old set stays in use, and `components.outdated()` is true:
+installing the same components now would give another set. Settings then shows an **Update**
+button, and `components where` the command. Installing or removing anything updates the whole
+set too. A process that already uses the old set keeps those versions until it is started again
+(`updated_after_restart()`).
 
 Inside this build `extras.can_install()` is False and `missing_message()` names the
 component command instead of pip: pip would work, but whatever it installed into the

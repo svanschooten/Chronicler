@@ -27,6 +27,28 @@ holds the problem and its evidence.
 | Audit 1-4 | The code audit's first four waves: tickets 001-028, 067 and 068, see below | 2026-11-10 |
 | Audit 5-11 | Quick fixes, safety and search, progress and restore, then a transcript editor that reads like the transcript: see below | 2026-11-17 |
 
+## Wave 15, components without a terminal (2026-12-22)
+
+* Transcription and normalization install `av` 18.1.1. The version before it was withdrawn
+  because it could corrupt memory, and so crash the app, on audio with an unusual channel
+  layout. `certifi`, `filelock`, `msgpack` and `oauthlib` move to versions without known
+  advisories. `pillow` moves to 13.0.0, which fixes the ones it had. One was published since
+  that has no fix yet, in `ImageMath`, which Chronicler does not use (101). A component that
+  is already installed keeps the old `av` until it is updated in Settings.
+* Settings lists the optional components, with a button to install each one. It works without
+  a restart, and an install goes on when the page is left (103).
+* Transcription and normalization are separate components, and the app remembers which ones
+  were asked for (102).
+* A button that needs a missing component is greyed out and refers to Settings, also when
+  running from source. With "Install without asking" on, it installs the component and then
+  does what was clicked (104).
+* Settings and `components remove` can remove a component, which takes effect at the next
+  start. Copies of the components that are no longer used, up to 400 MB each, are deleted at
+  startup (105).
+* After an update of Chronicler with newer packages, Settings offers to update the installed
+  components (107).
+* Building the release twice in the same folder no longer keeps the first runtime (106).
+
 ## Wave 14, one release format (2026-12-22)
 
 * A release holds only the embedded-runtime build, now named `Chronicler` and

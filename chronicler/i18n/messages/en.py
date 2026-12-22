@@ -76,6 +76,32 @@ MESSAGES = {
         },
         "extras": {
             "title": "Optional components",
+            "checking": "Checking...",
+            "waiting": "Waiting...",
+            "installing": "Installing...",
+            "installed": "Installed",
+            "outdated": "Update available",
+            "updated": "Updated after a restart",
+            "update": "Update",
+            "update_title": "Update the components?",
+            "update_confirm": (
+                "All installed components are updated together. This downloads up to {size}. "
+                "The new versions are used after a restart."
+            ),
+            "removing": "Removing...",
+            "removed": "Removed after a restart",
+            "remove": "Remove",
+            "undo": "Undo",
+            "remove_title": "Remove {name}?",
+            "remove_confirm": (
+                "It keeps working until Chronicler starts again. "
+                "You can install it again at any time."
+            ),
+            "by_hand": (
+                "Chronicler cannot install packages in this Python environment. In a terminal:"
+            ),
+            "confirm_title": "Install {name}?",
+            "confirm": "This downloads {size}. You can keep working in the meantime.",
             "auto_install": "Install without asking",
             "auto_install_description": (
                 "Download and install an optional component the moment a feature "
@@ -396,17 +422,32 @@ MESSAGES = {
         "plaintext_title": "Export transcript as plain text",
     },
     "extras": {
-        "title": "Extra component needed",
-        "message": (
-            "{purpose} needs a component that is not installed yet: {requirement} "
-            "({size} download). Install it now?"
+        "not_installed": (
+            "{name} is not installed. You can install it in Settings, under Optional components."
         ),
-        "remember": "Install optional components without asking",
         "not_now": "Not now",
         "install": "Install",
         "installing": "Installing {name} ({size})...",
         "installed": "{name} is ready to use",
-        "failed": "Could not install {name}: {error}",
+        "install_failed": (
+            "Could not install {name}: {error}\n"
+            "The full reason is in Settings, under Optional components."
+        ),
+        "updated": "The components are updated. Start Chronicler again to use the new versions.",
+        "removed": "{name} is gone when Chronicler starts again",
+        "remove_failed": (
+            "Could not remove {name}: {error}\n"
+            "The full reason is in Settings, under Optional components."
+        ),
+        "system_library": (
+            "Recording also needs PortAudio, which Chronicler cannot install. In a terminal:"
+        ),
+        "names": {
+            "transcription": "Transcription",
+            "normalization": "Normalization",
+            "recording": "Recording",
+            "server": "Server",
+        },
         "purposes": {
             "transcription": "Transcribing audio with Whisper",
             "normalization": "Normalizing the loudness of an audio source",
@@ -416,8 +457,6 @@ MESSAGES = {
         },
         "notes": {
             "transcription": "The Whisper model is downloaded separately the first time it runs.",
-            "llm": "Only needed for local models; a remote gateway needs nothing.",
-            "recording": "sounddevice is a binding, not a bundle: it needs PortAudio.",
         },
     },
     "wizard": {

@@ -79,6 +79,33 @@ MESSAGES = {
         },
         "extras": {
             "title": "Optionale Komponenten",
+            "checking": "Wird geprüft...",
+            "waiting": "Wartet...",
+            "installing": "Wird installiert...",
+            "installed": "Installiert",
+            "outdated": "Update verfügbar",
+            "updated": "Nach einem Neustart aktualisiert",
+            "update": "Aktualisieren",
+            "update_title": "Die Komponenten aktualisieren?",
+            "update_confirm": (
+                "Alle installierten Komponenten werden zusammen aktualisiert. Dabei werden "
+                "bis zu {size} heruntergeladen. Die neuen Versionen gelten nach einem Neustart."
+            ),
+            "removing": "Wird entfernt...",
+            "removed": "Nach einem Neustart entfernt",
+            "remove": "Entfernen",
+            "undo": "Rückgängig",
+            "remove_title": "{name} entfernen?",
+            "remove_confirm": (
+                "Funktioniert weiter, bis Chronicler neu startet. "
+                "Eine erneute Installation ist jederzeit möglich."
+            ),
+            "by_hand": (
+                "Chronicler kann in dieser Python-Umgebung keine Pakete installieren. In "
+                "einem Terminal:"
+            ),
+            "confirm_title": "{name} installieren?",
+            "confirm": "Dabei werden {size} heruntergeladen. Du kannst solange weiterarbeiten.",
             "auto_install": "Ohne Rückfrage installieren",
             "auto_install_description": (
                 "Eine optionale Komponente herunterladen und installieren, sobald "
@@ -412,17 +439,36 @@ MESSAGES = {
         "plaintext_title": "Transkript als reinen Text exportieren",
     },
     "extras": {
-        "title": "Zusatzkomponente erforderlich",
-        "message": (
-            "{purpose} benötigt eine noch nicht installierte Komponente: {requirement} "
-            "({size} Download). Jetzt installieren?"
+        "not_installed": (
+            "{name} ist nicht installiert. Die Installation ist in den Einstellungen "
+            "unter Optionale Komponenten möglich."
         ),
-        "remember": "Optionale Komponenten ohne Rückfrage installieren",
         "not_now": "Jetzt nicht",
         "install": "Installieren",
         "installing": "{name} wird installiert ({size})...",
         "installed": "{name} ist einsatzbereit",
-        "failed": "{name} konnte nicht installiert werden: {error}",
+        "install_failed": (
+            "{name} konnte nicht installiert werden: {error}\n"
+            "Der vollständige Grund steht in den Einstellungen unter Optionale Komponenten."
+        ),
+        "updated": (
+            "Die Komponenten sind aktualisiert. Starte Chronicler neu für die neuen Versionen."
+        ),
+        "removed": "{name} ist weg, sobald Chronicler neu startet",
+        "remove_failed": (
+            "{name} konnte nicht entfernt werden: {error}\n"
+            "Der vollständige Grund steht in den Einstellungen unter Optionale Komponenten."
+        ),
+        "system_library": (
+            "Die Aufnahme braucht auch PortAudio, das Chronicler nicht installieren "
+            "kann. In einem Terminal:"
+        ),
+        "names": {
+            "transcription": "Transkription",
+            "normalization": "Normalisierung",
+            "recording": "Aufnahme",
+            "server": "Server",
+        },
         "purposes": {
             "transcription": "Audio mit Whisper transkribieren",
             "normalization": "Die Lautstärke einer Audioquelle normalisieren",
@@ -432,8 +478,6 @@ MESSAGES = {
         },
         "notes": {
             "transcription": "Das Whisper-Modell wird beim ersten Start separat heruntergeladen.",
-            "llm": "Nur für lokale Modelle nötig; ein entferntes Gateway braucht nichts.",
-            "recording": "sounddevice ist eine Anbindung, kein Paket: es braucht PortAudio.",
         },
     },
     "wizard": {

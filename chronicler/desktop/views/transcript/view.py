@@ -11,8 +11,8 @@ from chronicler.core.formatting import format_timestamp
 from chronicler.core.models import Chronicle, TranscriptLine
 from chronicler.core.services.services import Services
 from chronicler.core.services.transcript_service import FIND_LIMIT
+from chronicler.desktop.component_installs import ComponentInstalls
 from chronicler.desktop.dialogs import await_dialog
-from chronicler.desktop.extras_prompt import ExtraInstaller
 from chronicler.desktop.imports import ImportCoordinator
 from chronicler.desktop.operations import ChronicleOperations
 from chronicler.desktop.picking import FilePickerFlow, attach_picker, detach_picker
@@ -32,7 +32,7 @@ from chronicler.desktop.views.transcript.sources import SourcesPanel
 from chronicler.desktop.views.transcript.style import TRANSCRIPT_STYLE
 from chronicler.desktop.views.transcript.summaries import SummariesPanel
 from chronicler.desktop.views.transcript.tags import TagsPanel
-from chronicler.desktop.widgets import repaint
+from chronicler.desktop.widgets import on_screen, repaint
 from chronicler.i18n import t
 
 logger = logging.getLogger(__name__)
@@ -79,6 +79,7 @@ class TranscriptView(ft.Column):
         on_back: Callable[[], Awaitable[None]],
         file_stager: FileStager,
         settings: Settings,
+        components: ComponentInstalls,
         available_models: Callable[[], list[str]],
         model_error: Callable[[], str | None],
         on_reload: Callable[[], Awaitable[None]],
@@ -96,6 +97,7 @@ class TranscriptView(ft.Column):
         chronicle_service = self.chronicle_service = services.chronicles
         self.file_stager = file_stager
         self.settings = settings
+        self.components = components
         self.capabilities = capabilities
         self.on_reload = on_reload
         self.file_picker: ft.FilePicker | None = None
@@ -152,6 +154,7 @@ class TranscriptView(ft.Column):
             task_service,
             self.colors,
             self.show_snackbar,
+            components,
             self.settings,
             capabilities,
         )
@@ -198,6 +201,7 @@ class TranscriptView(ft.Column):
         self.speakers_text = ft.Text(color=self.colors.muted)
         self.tags = TagsPanel(chronicle, chronicle_service, self.colors, self.show_snackbar)
         self._show_chronicle()
+        self.record_button = self._record_button()
         self.detail_panel = self._detail_panel()
 
         self.controls = [self._header(), self.actions, self._body()]
@@ -205,21 +209,19 @@ class TranscriptView(ft.Column):
     def _record_button(self) -> ft.TextButton:
         """
         Recording runs on this machine whatever the deployment mode, so this asks the
-        local extras rather than the service layer's capabilities.
-
-        Enabled when the extra is there, and also when it is merely missing from a source
-        checkout - that is one prompt away. A packaged build without it cannot be fixed
-        from here, so its tooltip says what to install instead of opening a dialog that ends in an
-        error. See docs/optional-extras.md.
+        local extras rather than the service layer's capabilities. See docs/optional-extras.md.
         """
-        usable = extras.is_usable("recording")
-        return ft.TextButton(
-            t("sources.record"),
-            icon=ft.Icons.MIC,
-            on_click=self.record_clicked,
-            disabled=not usable,
-            tooltip=None if usable else extras.unavailable_message("recording"),
+        button = ft.TextButton(t("sources.record"), icon=ft.Icons.MIC, on_click=self.record_clicked)
+        self._show_recording(button)
+        return button
+
+    def _show_recording(self, button: ft.TextButton) -> None:
+        error = extras.import_error("recording")
+        usable = error is None or (
+            isinstance(error, ImportError) and self.components.installs_on_click("recording")
         )
+        button.disabled = not usable
+        button.tooltip = None if usable else extras.unavailable_message("recording", error)
 
     def _show_chronicle(self) -> None:
         """Writes the chronicle's own fields into the header and the detail panel."""
@@ -381,7 +383,7 @@ class TranscriptView(ft.Column):
                     t_bold(t("transcript.tags"), self.colors.text),
                     self.tags,
                     ft.Divider(color=self.colors.border),
-                    ft.Row(controls=[self._record_button()]),
+                    ft.Row(controls=[self.record_button]),
                     self.sources,
                     ft.Divider(color=self.colors.border),
                     self.summaries,
@@ -430,6 +432,8 @@ class TranscriptView(ft.Column):
         if not await self._refresh_chronicle():
             await self.on_back()
             return
+        self._show_recording(self.record_button)
+        repaint(self.record_button)
         await self.sources.load()
         await self.summaries.load()
         if not self.editing:
@@ -556,6 +560,10 @@ class TranscriptView(ft.Column):
         if self.chronicle_service is None or self.file_stager is None:
             self.show_snackbar(t("recording.unavailable"))
             return
+        if not await self.components.ensure("recording", key=(id(self), "record")):
+            return
+        if not on_screen(self):
+            return
 
         dialog = RecordingDialog(
             self.chronicle,
@@ -563,7 +571,6 @@ class TranscriptView(ft.Column):
             self.file_stager,
             self.show_snackbar,
             self.colors,
-            ExtraInstaller(self.settings, self.show_snackbar, self.colors),
         )
         await dialog.run(self.page)
         await self.sources.load()

@@ -8,7 +8,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 
-from chronicler.core import extras
+from chronicler.core import components, extras
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
@@ -267,16 +267,45 @@ class TestEmbeddedRuntime:
     @pytest.mark.parametrize(
         ("error", "expected"),
         [
-            (ImportError("nope"), "components install recording"),
+            (ImportError("nope"), "in Settings"),
             (OSError("PortAudio library not found"), "needs the system library libportaudio2"),
             (RuntimeError("no sound server"), "no sound server"),
         ],
     )
-    def test_the_unavailable_message_follows_what_went_wrong(self, runtime, error, expected):
+    def test_the_unavailable_message_follows_what_went_wrong(
+        self, runtime, monkeypatch, error, expected
+    ):
         (runtime / "component-recording.lock").write_text("sounddevice==0.5.6\n")
+        monkeypatch.setattr(components, "installed", lambda: ["recording"])
 
         with patch.object(extras.importlib, "import_module", side_effect=error):
-            assert expected in extras.unavailable_message("recording")
+            found = extras.import_error("recording")
+
+        assert expected in extras.unavailable_message("recording", found)
+
+    def test_a_missing_component_names_its_missing_library_too(self, runtime, monkeypatch):
+        monkeypatch.setattr(extras, "lacks_system_library", lambda name: True)
+
+        message = extras.unavailable_message("recording", ImportError("nope"))
+
+        assert "in Settings" in message
+        assert "sudo apt install libportaudio2" in message
+
+    def test_a_component_is_only_available_when_it_was_installed(self, runtime, monkeypatch):
+        """Ticket 102: transcription brings normalization's modules, but is another component."""
+        (runtime / "component-normalization.lock").write_text("av==18.1.1\n")
+        monkeypatch.setattr(extras.importlib, "import_module", lambda module: None)
+        monkeypatch.setattr(components, "installed", lambda: ["transcription"])
+
+        assert extras.is_available("transcription") is True
+        assert extras.is_available("normalization") is False
+        assert "Normalization is not installed" in extras.unavailable_message("normalization")
+
+    def test_outside_a_release_the_imports_decide(self, monkeypatch):
+        monkeypatch.setattr(extras.importlib, "import_module", lambda module: None)
+        monkeypatch.setattr(components, "installed", lambda: [])
+
+        assert extras.is_available("normalization") is True
 
     def test_an_extra_without_a_lock_is_not_in_this_build(self, runtime):
         message = extras.missing_message("llm")
@@ -290,22 +319,103 @@ class TestEmbeddedRuntime:
         assert "libportaudio2" in message
 
 
-class TestUsability:
-    def test_an_installed_extra_is_usable(self, monkeypatch):
-        monkeypatch.setattr(extras, "is_available", lambda name: True)
+class TestReferringToSettings:
+    """Ticket 104: where there is a settings page, no message asks for a terminal."""
+
+    @pytest.fixture(autouse=True)
+    def desktop(self, monkeypatch):
+        monkeypatch.setattr(extras, "refers_to_settings", True)
+
+    @pytest.mark.parametrize("name", extras.SETTINGS_COMPONENTS)
+    def test_a_missing_component(self, name):
+        message = extras.missing_message(name, ImportError("nope"))
+
+        assert "in Settings, under Optional components" in message
+        assert "components install" not in message
+        assert "chronicler[" not in message
+
+    def test_a_missing_system_library_is_still_named(self):
+        message = extras.missing_message("recording", OSError("PortAudio library not found"))
+
+        assert "libportaudio2" in message
+
+    def test_what_is_there_but_does_not_load_gives_its_own_reason(self):
+        message = extras.missing_message("transcription", OSError("bad CPU"))
+
+        assert "bad CPU" in message
+        assert "Settings" not in message
+
+    def test_what_settings_does_not_list_keeps_its_own_message(self):
+        assert "chronicler[llm]" in extras.missing_message("llm")
+
+
+class TestInstallingInARelease:
+    """Ticket 103: the settings page installs through one function in both kinds of install."""
+
+    @pytest.fixture
+    def runtime(self, tmp_path, monkeypatch):
+        locks = tmp_path / extras.COMPONENT_LOCKS
+        locks.mkdir(parents=True)
+        (locks / "component-recording.lock").write_text("sounddevice==0.5.6\n")
+        monkeypatch.setattr(extras.sys, "prefix", str(tmp_path))
+        monkeypatch.setattr(extras.subprocess, "run", MagicMock(side_effect=AssertionError))
+
+    def _install(self, monkeypatch, result, error=None):
+        installed = MagicMock(return_value=result)
+        monkeypatch.setattr(components, "install", installed)
+        monkeypatch.setattr(extras, "import_error", lambda name: error)
+        return extras.install("recording"), installed
+
+    def test_it_installs_the_component(self, runtime, monkeypatch):
+        result, installed = self._install(monkeypatch, extras.InstallResult(True, "done"))
+
+        assert result.ok
+        installed.assert_called_once_with(["recording"])
+
+    def test_a_failure_is_passed_on(self, runtime, monkeypatch):
+        failure = extras.InstallResult(False, "No space left on device")
+
+        assert self._install(monkeypatch, failure)[0] == failure
+
+    def test_a_missing_system_library_is_named(self, runtime, monkeypatch):
+        result, _ = self._install(
+            monkeypatch, extras.InstallResult(True, "done"), OSError("PortAudio library not found")
+        )
+
+        assert not result.ok
+        assert "libportaudio2" in result.output
+
+    def test_one_that_still_does_not_import_says_why(self, runtime, monkeypatch):
+        """Not "install it from a terminal": that is what just happened."""
+        result, _ = self._install(
+            monkeypatch, extras.InstallResult(True, "done"), ImportError("bad ELF header")
+        )
+
+        assert not result.ok
+        assert "bad ELF header" in result.output
+
+    def test_only_what_the_release_has_a_lock_for_can_be_installed(self, runtime):
+        assert extras.is_installable("recording") is True
+        assert extras.is_installable("llm") is False
+
+    def test_in_a_checkout_it_depends_on_the_environment(self, monkeypatch):
         monkeypatch.setattr(extras, "can_install", lambda: False)
 
-        assert extras.is_usable("recording") is True
+        assert extras.is_installable("recording") is False
 
-    def test_a_missing_extra_that_can_be_installed_is_usable(self, monkeypatch):
-        """A source checkout is one prompt away from having it."""
-        monkeypatch.setattr(extras, "is_available", lambda name: False)
-        monkeypatch.setattr(extras, "can_install", lambda: True)
 
-        assert extras.is_usable("recording") is True
+class TestSystemLibrary:
+    @pytest.mark.parametrize(
+        ("platform", "found", "lacks"),
+        [("linux", None, True), ("linux", "libportaudio.so.2", False), ("win32", None, False)],
+    )
+    def test_only_linux_needs_portaudio_from_the_system(self, monkeypatch, platform, found, lacks):
+        monkeypatch.setattr(extras.sys, "platform", platform)
+        monkeypatch.setattr(extras.ctypes.util, "find_library", lambda name: found)
 
-    def test_a_missing_extra_in_a_packaged_build_is_not(self, monkeypatch):
-        monkeypatch.setattr(extras, "is_available", lambda name: False)
-        monkeypatch.setattr(extras, "can_install", lambda: False)
+        assert extras.lacks_system_library("recording") is lacks
 
-        assert extras.is_usable("recording") is False
+    def test_a_component_without_one_lacks_nothing(self, monkeypatch):
+        monkeypatch.setattr(extras.ctypes.util, "find_library", lambda name: None)
+
+        assert extras.lacks_system_library("server") is False

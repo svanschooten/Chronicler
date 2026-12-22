@@ -7,9 +7,12 @@ process dies, however it dies. Nothing is left behind for the next start to clea
 
 import errno
 import os
-import sys
 import tempfile
 from pathlib import Path
+
+from chronicler.core.file_lock import HELD_ELSEWHERE
+from chronicler.core.file_lock import lock as _lock
+from chronicler.core.file_lock import unlock as _unlock
 
 LOCK_FILE_NAME = ".chronicler.lock"
 
@@ -109,31 +112,3 @@ class WorkspaceLock:
             _unlock(fd)
         finally:
             os.close(fd)
-
-
-if sys.platform == "win32":
-    import msvcrt
-
-    # What `msvcrt.locking` fails with when another process holds the region.
-    HELD_ELSEWHERE = frozenset({errno.EACCES, errno.EDEADLOCK})
-
-    def _lock(fd: int) -> None:
-        os.lseek(fd, 0, os.SEEK_SET)
-        msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)
-
-    def _unlock(fd: int) -> None:
-        os.lseek(fd, 0, os.SEEK_SET)
-        msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)
-
-else:
-    import fcntl
-
-    # What `flock` fails with when another process holds the lock. Anything else, such as
-    # ENOLCK or EOPNOTSUPP, means the filesystem could not take a lock at all.
-    HELD_ELSEWHERE = frozenset({errno.EWOULDBLOCK, errno.EAGAIN, errno.EACCES})
-
-    def _lock(fd: int) -> None:
-        fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
-
-    def _unlock(fd: int) -> None:
-        fcntl.flock(fd, fcntl.LOCK_UN)

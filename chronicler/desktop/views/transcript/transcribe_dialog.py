@@ -36,7 +36,14 @@ class TranscribeChoice:
 
 
 class TranscribeDialog:
-    def __init__(self, source: AudioSource, speakers: list[str], settings: Settings):
+    def __init__(
+        self,
+        source: AudioSource,
+        speakers: list[str],
+        settings: Settings,
+        cannot_normalize: str = "",
+    ):
+        """`cannot_normalize` is why normalizing first is greyed out, or "" when it works."""
         self.source = source
         self.speakers = speakers
         self.settings = settings
@@ -89,7 +96,9 @@ class TranscribeDialog:
             else ft.Checkbox(
                 label=t("transcribe.normalize_first"),
                 data="normalize_first",
-                value=defaults.normalize_first,
+                value=defaults.normalize_first and not cannot_normalize,
+                disabled=bool(cannot_normalize),
+                tooltip=cannot_normalize or None,
             )
         )
 

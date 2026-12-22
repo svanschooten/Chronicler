@@ -1,8 +1,10 @@
 """The optional extras, what each one needs, and installing one on demand."""
 
+import ctypes.util
 import importlib
 import logging
 import os
+import shlex
 import subprocess
 import sys
 import sysconfig
@@ -30,6 +32,7 @@ class Extra:
     requirements: tuple[str, ...]
     download_mb: int
     system_packages: tuple[str, ...] = ()
+    system_library: str = ""
     has_note: bool = False
     apt_hint: str = field(default="", repr=False)
 
@@ -72,7 +75,6 @@ EXTRAS: dict[str, Extra] = {
         modules=("llama_cpp",),
         requirements=("llama-cpp-python>=0.3,<1",),
         download_mb=30,
-        has_note=True,
     ),
     "recording": Extra(
         name="recording",
@@ -80,7 +82,7 @@ EXTRAS: dict[str, Extra] = {
         requirements=("sounddevice>=0.4,<1",),
         download_mb=1,
         system_packages=("libportaudio2",),
-        has_note=True,
+        system_library="portaudio",
         apt_hint="sudo apt install libportaudio2",
     ),
     "server": Extra(
@@ -94,6 +96,16 @@ EXTRAS: dict[str, Extra] = {
         download_mb=10,
     ),
 }
+
+
+SETTINGS_COMPONENTS = ("transcription", "normalization", "recording", "server")
+"""What the settings page can install. `llm` has no wheels to install."""
+
+refers_to_settings = False
+"""
+Whether messages refer to the settings page. The desktop turns it on when it starts; a server
+and the command line have no such page, so there they name a command.
+"""
 
 
 @dataclass(frozen=True)
@@ -120,7 +132,18 @@ def is_available(name: str) -> bool:
 
 
 def import_error(name: str) -> Exception | None:
-    """What importing `name`'s modules raises right now, or None when they all import."""
+    """
+    What importing `name`'s modules raises right now, or None when they all import.
+
+    In a release a component also has to be one the user installed: transcription brings
+    everything normalization imports, and they are separate components.
+    """
+    if is_component(name):
+        # Here, because that module needs this one.
+        from chronicler.core import components
+
+        if name not in components.available():
+            return ImportError(f"The {name} component is not installed")
     try:
         for module in get_extra(name).modules:
             importlib.import_module(module)
@@ -145,6 +168,11 @@ def missing_message(name: str, error: BaseException | None = None) -> str:
             f"({extra.apt_hint})."
         )
 
+    if refers_to_settings and name in SETTINGS_COMPONENTS:
+        if error is None or isinstance(error, ImportError):
+            return _not_installed(name)
+        return _not_possible(name, error)
+
     if is_embedded_runtime():
         if not is_component(name):
             return f"{extra.purpose} is not included in this build of Chronicler."
@@ -165,16 +193,29 @@ def missing_message(name: str, error: BaseException | None = None) -> str:
     return message
 
 
-def unavailable_message(name: str) -> str:
+def _not_installed(name: str) -> str:
+    return t("extras.not_installed", name=t(f"extras.names.{name}"))
+
+
+def _not_possible(name: str, error: BaseException) -> str:
+    return f"{get_extra(name).purpose} is not possible here: {error}"
+
+
+def unavailable_message(name: str, error: BaseException | None = None) -> str:
     """
-    Why `name` does not work on this machine, for a button that is greyed out. A disabled
-    button cannot be clicked, so its tooltip is the only place to say what to do.
+    Why `name` does not work on this machine, for a control that is greyed out: that cannot be
+    clicked, so its tooltip is the only place to say what to do. `error` is what
+    `import_error()` returned; without it the component is simply not there.
     """
-    error = import_error(name)
-    if error is None or isinstance(error, (ImportError, OSError)):
+    if error is None or isinstance(error, ImportError):
+        message = _not_installed(name)
+        if lacks_system_library(name):
+            message += f" {t('extras.system_library')} {get_extra(name).apt_hint}"
+        return message
+    if isinstance(error, OSError):
         return missing_message(name, error)
     # Installed, and its library too: PortAudio without a sound server, for one.
-    return f"{get_extra(name).purpose} is not possible here: {error}"
+    return _not_possible(name, error)
 
 
 def is_embedded_runtime() -> bool:
@@ -205,15 +246,23 @@ def can_install() -> bool:
     return purelib is not None and os.access(purelib, os.W_OK)
 
 
-def is_usable(name: str) -> bool:
-    """
-    Whether the feature behind `name` can run - now, or after an install the user can
-    actually perform.
+def is_installable(name: str) -> bool:
+    """Whether `install(name)` can work here: as a component in a release, else with pip."""
+    return is_component(name) if is_embedded_runtime() else can_install()
 
-    This is what a button asks before greying itself out. A source checkout missing an
-    extra is a prompt away from having it; a packaged build missing one is not.
+
+def lacks_system_library(name: str) -> bool:
     """
-    return is_available(name) or can_install()
+    Whether `name` needs a library of the operating system that is not there. Only on Linux:
+    the Windows and macOS packages bring it along. It works before `name` is installed too,
+    and starts a process to look, so call it off the event loop.
+    """
+    library = get_extra(name).system_library
+    return (
+        sys.platform.startswith("linux")
+        and bool(library)
+        and ctypes.util.find_library(library) is None
+    )
 
 
 def install_command(name: str) -> list[str]:
@@ -225,9 +274,32 @@ def install_command(name: str) -> list[str]:
     return [sys.executable, "-m", "pip", "install", *get_extra(name).requirements]
 
 
+def install_command_text(name: str) -> str:
+    """The same command, to type in a terminal."""
+    command = install_command(name)
+    return subprocess.list2cmdline(command) if sys.platform == "win32" else shlex.join(command)
+
+
+def _install_component(name: str) -> InstallResult:
+    # Here, because that module needs this one.
+    from chronicler.core import components
+
+    result = components.install([name])
+    if not result.ok:
+        return result
+    error = import_error(name)
+    if error is None:
+        return result
+    if isinstance(error, ImportError):
+        return InstallResult(ok=False, output=str(error))
+    return InstallResult(ok=False, output=unavailable_message(name, error))
+
+
 def install(name: str) -> InstallResult:
     """Installs one extra, reporting rather than raising when it does not work."""
     extra = get_extra(name)
+    if is_component(name):
+        return _install_component(name)
     command = install_command(name)
     logger.info(f"Installing the {extra.name} extra: {' '.join(command)}")
 
@@ -241,7 +313,7 @@ def install(name: str) -> InstallResult:
     except (OSError, subprocess.SubprocessError) as error:
         return InstallResult(ok=False, output=str(error))
 
-    output = _tail(completed.stdout, completed.stderr)
+    output = tail(completed.stdout, completed.stderr)
     if completed.returncode != 0:
         logger.warning(f"Installing {extra.name} failed: {output}")
         return InstallResult(ok=False, output=output)
@@ -254,7 +326,7 @@ def install(name: str) -> InstallResult:
     return InstallResult(ok=True, output=output)
 
 
-def _tail(stdout: str | None, stderr: str | None, lines: int = 8) -> str:
+def tail(stdout: str | None, stderr: str | None = None, lines: int = 8) -> str:
     """The last few lines of pip's own output, which is where its reason lives."""
     combined = "\n".join(part.strip() for part in (stdout, stderr) if part and part.strip())
     return "\n".join(combined.splitlines()[-lines:])

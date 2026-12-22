@@ -83,6 +83,10 @@ transcript out of edit mode along with whatever was being typed.
 | `TranscriptView` | The chronicle (header and detail panel), sources and summaries. The transcript too, unless it is being edited |
 | `SettingsView` | Nothing; it has no `refresh()` |
 
+An installed component takes the same route: the app asks the service layer again what it can
+do and then calls `refresh()`, which also updates the Record button. See
+[optional-extras.md](optional-extras.md#the-settings-page).
+
 `TranscriptView` copies the stored chronicle's fields onto the `Chronicle` object it
 already holds, because its panels and `state.selected_chronicle` share that object. A
 chronicle that no longer exists sends the user back to the archive.

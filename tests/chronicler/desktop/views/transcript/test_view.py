@@ -23,6 +23,7 @@ from chronicler.desktop.views.transcript.view import (
     detail_panel_width,
 )
 from chronicler.i18n import t
+from tests.chronicler.desktop.component_fakes import fake_components
 from tests.chronicler.desktop.controls import find_controls, text_values
 from tests.services import fake_services
 
@@ -34,6 +35,7 @@ def _view_defaults():
         "available_models": lambda: [],
         "model_error": lambda: None,
         "on_reload": AsyncMock(),
+        "components": fake_components(),
     }
 
 
@@ -297,35 +299,80 @@ class TestRecordButton:
     extras rather than the service layer. See docs/optional-extras.md.
     """
 
+    MISSING = ImportError("no module")
+
+    @staticmethod
+    def _recording(error):
+        return patch("chronicler.core.extras.import_error", return_value=error)
+
     def test_it_is_offered_when_the_extra_is_installed(self, make_view):
-        with patch("chronicler.core.extras.is_usable", return_value=True):
+        with self._recording(None):
             button = make_view()._record_button()
 
         assert button.disabled is False
+        assert button.tooltip is None
 
-    def test_a_build_that_cannot_record_says_so_instead_of_erroring(self, make_view):
-        """A packaged build without it cannot be fixed from a dialog, so it does not open one."""
-        with (
-            patch("chronicler.core.extras.is_usable", return_value=False),
-            patch("chronicler.core.extras.import_error", return_value=ImportError("nope")),
-            patch("chronicler.core.extras.is_embedded_runtime", return_value=True),
-            patch("chronicler.core.extras.is_component", return_value=True),
-        ):
+    def test_without_the_component_it_is_greyed_out_and_refers_to_settings(self, make_view):
+        with self._recording(self.MISSING):
             button = make_view()._record_button()
 
         assert button.disabled is True
-        assert "components install recording" in button.tooltip
+        assert "Recording is not installed" in button.tooltip
+        assert "in Settings, under Optional components" in button.tooltip
 
-    def test_a_missing_system_library_is_named_on_the_button(self, make_view):
-        """The component is installed, so saying to install it again would lead nowhere."""
+    def test_install_without_asking_keeps_it_live(self, make_view):
+        with self._recording(self.MISSING):
+            button = make_view(components=fake_components(on_click=True))._record_button()
+
+        assert button.disabled is False
+        assert button.tooltip is None
+
+    @pytest.mark.parametrize("error", [OSError("no PortAudio"), RuntimeError("no sound server")])
+    def test_what_an_install_cannot_fix_stays_greyed_out(self, make_view, error):
+        """The component is there, so saying to install it again would lead nowhere."""
+        with self._recording(error):
+            button = make_view(components=fake_components(on_click=True))._record_button()
+
+        assert button.disabled is True
+        assert "Settings" not in button.tooltip
+
+    @pytest.mark.asyncio
+    async def test_it_follows_an_install_while_the_view_is_open(self, make_view):
+        """Ticket 103: the app refreshes the view once a component is installed."""
+        with self._recording(self.MISSING):
+            view = make_view()
+        TestRefresh._stub_panels(view)
+        assert view.record_button.disabled is True
+
+        with self._recording(None):
+            await view.refresh()
+
+        assert view.record_button.disabled is False
+        assert view.record_button.tooltip is None
+
+    @pytest.mark.parametrize(
+        ("installed", "still_there", "opens"),
+        [(True, True, 1), (False, True, 0), (True, False, 0)],
+    )
+    @pytest.mark.asyncio
+    async def test_a_click_installs_and_then_opens_the_dialog(
+        self, make_view, installed, still_there, opens
+    ):
+        """Not after a failed install, nor when the page was left in the meantime."""
+        view = make_view(components=fake_components(on_click=True, installed=installed))
+        TestRefresh._stub_panels(view)
+        module = "chronicler.desktop.views.transcript.view"
+
         with (
-            patch("chronicler.core.extras.is_usable", return_value=False),
-            patch("chronicler.core.extras.import_error", return_value=OSError("no PortAudio")),
+            patch(f"{module}.RecordingDialog") as dialog,
+            patch(f"{module}.on_screen", return_value=still_there),
+            patch.object(TranscriptView, "page", MagicMock()),
         ):
-            button = make_view()._record_button()
+            dialog.return_value.run = AsyncMock()
+            await view.record_clicked(MagicMock())
 
-        assert "libportaudio2" in button.tooltip
-        assert "components install" not in button.tooltip
+        assert view.components.ensure.await_args.args[0] == "recording"
+        assert dialog.return_value.run.await_count == opens
 
 
 class TestFocusedReader:

@@ -5,6 +5,7 @@ from pathlib import Path
 
 import flet as ft
 
+from chronicler.core import extras
 from chronicler.core.config import get_settings
 from chronicler.core.handshake import HandshakeError, perform_handshake
 from chronicler.core.schema import NewerSchemaError
@@ -66,6 +67,7 @@ async def start(page: ft.Page) -> None:
     happen on screen, which means inside the session.
     """
     page.title = "Chronicler"
+    extras.refers_to_settings = True
     settings = get_settings()
 
     if not settings.validate_for_mode(settings.desktop_mode):

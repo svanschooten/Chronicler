@@ -20,7 +20,7 @@ corruption (double free) when decoding audio with custom channel layouts. Upgrad
 18.1.1". pip still installs it, because a hash-pinned version is allowed to be yanked, and
 only prints a warning.
 
-Four other locked packages have published advisories:
+Five other locked packages have published advisories:
 
 | Package | Locked | Fixed in | Matters here |
 | ------- | ------ | -------- | ------------ |
@@ -28,6 +28,7 @@ Four other locked packages have published advisories:
 | `msgpack` | 1.2.2 | 1.2.3 | Little: a memory leak on malformed input, and Flet's own client is the only sender |
 | `oauthlib` | 3.3.1 | 4.0.1 | No: the advisories are about running an OAuth server |
 | `filelock` | 3.32.7 | 4.2.1 | Probably not: only huggingface-hub uses it, for its download cache. Its 40 advisories were not all read |
+| `pillow` | 12.3.0 | 13.0.0 | Probably not: only fpdf2 uses it, and the PDF export places no images. Found while doing this ticket. Of its 59 advisories, 12 titles were read |
 
 The last column is a judgement from reading the summaries, not a test.
 
@@ -36,7 +37,7 @@ The last column is a judgement from reading the summaries, not a test.
 1. Give `locks.py` an `--upgrade-package NAME` option, passed on to uv. Today there is only
    `--upgrade`, which on 2026-12-22 moved almost every package at once, SQLAlchemy to 2.1 and
    huggingface-hub to 2.8 among them. That is too much for a fix release.
-2. Use it for `av` and the four above. If one needs a new major version of something else,
+2. Use it for `av` and the five above. If one needs a new major version of something else,
    leave that one and write down why.
 3. Release this as 1.2.5 without waiting for the rest of the wave. The locks change, so an
    existing set keeps the old version until a component is installed again: say so in the

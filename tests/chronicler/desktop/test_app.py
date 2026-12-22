@@ -650,3 +650,40 @@ async def test_the_archive_offers_link_only_where_the_picked_path_is_the_servers
 
     monkeypatch.setattr(Settings, "desktop_mode", property(lambda self: Mode.THIN_CLIENT))
     assert (await desktop_app._build_view()).can_link is False
+
+
+@pytest.mark.asyncio
+async def test_an_installed_component_changes_the_buttons_without_a_restart(tmp_path):
+    """Ticket 103: what the service layer can do was only read at startup."""
+    from unittest.mock import AsyncMock
+
+    from chronicler.core.models import ServerInfo
+
+    runtime = build_runtime(Settings(workspace_path=tmp_path, mode=Mode.FULL_STACK))
+    app = DesktopApp(runtime)
+    app.capabilities = {"import"}
+    app.current_view = MagicMock(refresh=AsyncMock())
+    system = AsyncMock()
+    system.list_models.return_value = ModelCheck()
+    system.get_server_info.return_value = ServerInfo(
+        version="1.0.0", capabilities=["import", "transcribe"]
+    )
+    _with_system(runtime, system)
+
+    await app.components.on_installed()
+
+    assert "transcribe" in (app.capabilities or set())
+    app.current_view.refresh.assert_awaited_once()
+
+
+@pytest.mark.parametrize(
+    ("settings", "names"),
+    [
+        ({"mode": Mode.FULL_STACK}, ("transcription", "normalization", "recording", "server")),
+        ({"mode": Mode.THIN_CLIENT, "server_url": "http://localhost:1"}, ("recording",)),
+    ],
+)
+def test_a_thin_client_lists_only_what_runs_on_this_machine(tmp_path, settings, names):
+    app = DesktopApp(build_runtime(Settings(workspace_path=tmp_path, **settings)))
+
+    assert app.components.names == names

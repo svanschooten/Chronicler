@@ -3,17 +3,22 @@ from collections.abc import Awaitable, Callable
 
 import flet as ft
 
+from chronicler.core import extras
 from chronicler.core.config import Mode, Settings
 from chronicler.core.config_sections import WHISPER_MODEL_SIZES, language_choices
 from chronicler.core.models import ModelCheck
+from chronicler.desktop.component_installs import ComponentInstalls, State
 from chronicler.desktop.picking import attach_picker, detach_picker
 from chronicler.desktop.reveal import describe_desktop_integration_error
 from chronicler.desktop.theme import theme_colors
+from chronicler.desktop.views.settings.components import ComponentList
 from chronicler.desktop.views.settings.editor import SettingsEditor
-from chronicler.desktop.widgets import repaint
+from chronicler.desktop.widgets import on_screen, repaint
 from chronicler.i18n import available_locales, set_locale, t
 
 logger = logging.getLogger(__name__)
+
+NORMALIZATION = "normalization"
 
 
 class SettingsView(ft.Column):
@@ -23,16 +28,25 @@ class SettingsView(ft.Column):
         on_dark_mode_change: Callable[[bool], Awaitable[None]] | None = None,
         on_locale_change: Callable[[str], Awaitable[None]] | None = None,
         on_llm_change: Callable[[], Awaitable[ModelCheck]] | None = None,
+        components: ComponentInstalls | None = None,
     ):
         self.settings = settings
         self.editor = SettingsEditor(settings)
         self.on_dark_mode_change = on_dark_mode_change
         self.on_locale_change = on_locale_change
         self.on_llm_change = on_llm_change
+        self.components = components
         self.colors = theme_colors(settings.dark_mode)
         self.file_picker: ft.FilePicker | None = None
         self.llm_status = ft.Text("", size=12, color=self.colors.muted)
         self.llm_fields = ft.Column(spacing=16)
+        self.normalize_first = ft.Switch(
+            value=settings.transcription.normalize_first,
+            data="transcription.normalize_first",
+            on_change=self._normalize_first_changed,
+        )
+        self._show_normalize_first()
+        self._stop_listening: Callable[[], None] | None = None
 
         super().__init__(
             expand=True,
@@ -159,11 +173,7 @@ class SettingsView(ft.Column):
             self.setting_card(
                 t("settings.transcription.normalize_first"),
                 t("settings.transcription.normalize_first_description"),
-                ft.Switch(
-                    value=self.settings.transcription.normalize_first,
-                    data="transcription.normalize_first",
-                    on_change=self._switch_changed,
-                ),
+                self.normalize_first,
             ),
         ]
 
@@ -285,8 +295,14 @@ class SettingsView(ft.Column):
         ]
 
     def _extras(self) -> list[ft.Control]:
+        listed: list[ft.Control] = []
+        if self.components is not None:
+            listed.append(
+                ComponentList(self.settings, self.components, self.colors, self.setting_card)
+            )
         return [
             self._heading("settings.extras.title"),
+            *listed,
             self.setting_card(
                 t("settings.extras.auto_install"),
                 t("settings.extras.auto_install_description"),
@@ -380,6 +396,36 @@ class SettingsView(ft.Column):
 
     async def _switch_changed(self, e):
         await self.apply(e.control.data, e.control.value)
+        if e.control.data == "extras.auto_install":
+            self._show_normalize_first()
+
+    def _show_normalize_first(self) -> None:
+        """Greyed out without normalization, unless turning it on installs that."""
+        missing = (
+            self.components is not None
+            and NORMALIZATION in self.components.names
+            and self.components.status(NORMALIZATION).state
+            in (State.MISSING, State.WAITING, State.INSTALLING)
+            and not self.components.installs_on_click(NORMALIZATION)
+        )
+        self.normalize_first.disabled = missing
+        self.normalize_first.tooltip = (
+            extras.unavailable_message(NORMALIZATION) if missing else None
+        )
+        repaint(self.normalize_first)
+
+    async def _normalize_first_changed(self, e) -> None:
+        switch = e.control
+        installs = self.components
+        if switch.value and installs is not None and NORMALIZATION in installs.names:
+            if not await installs.ensure(NORMALIZATION):
+                switch.value = False
+                repaint(switch)
+                return
+            if not switch.value:
+                # Turned off again during the install.
+                return
+        await self._switch_changed(e)
 
     async def apply(self, path: str, value) -> bool:
         """Validates and persists one setting, reporting the outcome to the user."""
@@ -467,7 +513,7 @@ class SettingsView(ft.Column):
             repaint(self.workspace_text)
 
     def show_snackbar(self, message: str):
-        if self.page is not None:
+        if on_screen(self):
             self.page.show_dialog(ft.SnackBar(ft.Text(message)))
 
     # -- lifecycle ------------------------------------------------------------
@@ -475,8 +521,13 @@ class SettingsView(ft.Column):
     def did_mount(self):
         self.file_picker = attach_picker(self.page, self.file_picker)
         self.page.update()
+        if self.components is not None:
+            self._stop_listening = self.components.listen(self._show_normalize_first)
 
     def will_unmount(self):
+        if self._stop_listening is not None:
+            self._stop_listening()
+            self._stop_listening = None
         detach_picker(self.page, self.file_picker)
         self.page.update()
 
