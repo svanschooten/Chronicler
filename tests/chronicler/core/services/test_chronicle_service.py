@@ -9,8 +9,8 @@ from uuid import uuid4
 import pytest
 
 from chronicler.core.audio_files import is_audio_track
-from chronicler.core.database_manager import LinkRefusedError
 from chronicler.core.models import Chronicle
+from chronicler.core.schema import LinkRefusedError
 from chronicler.core.services.chronicle_service import (
     ChronicleService,
     LinkPolicy,

@@ -1397,7 +1397,7 @@ class TestConcurrency:
 
 class TestDescribeTranscriptError:
     def test_a_chronicle_from_a_newer_chronicler_says_to_update(self):
-        from chronicler.core.database_manager import NewerSchemaError
+        from chronicler.core.schema import NewerSchemaError
         from chronicler.desktop.views.transcript.editor import describe_transcript_error
 
         message = describe_transcript_error(NewerSchemaError("project"))

@@ -8,7 +8,8 @@ from alembic import command
 from alembic.config import Config
 from sqlalchemy import create_engine, text
 
-from chronicler.core.database_manager import _MIGRATIONS_ROOT, DatabaseManager
+from chronicler.core.database_manager import DatabaseManager
+from chronicler.core.schema import _MIGRATIONS_ROOT
 from chronicler.core.sqlite import SQLiteAudioSourceRepository, SQLiteTranscriptRepository
 from tests.projects import register_chronicle
 

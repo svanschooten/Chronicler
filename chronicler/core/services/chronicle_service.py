@@ -7,15 +7,13 @@ from pathlib import Path
 from uuid import UUID
 
 from chronicler.core.audio_files import UnsupportedAudioError, require_audio_track
-from chronicler.core.database_manager import (
-    DatabaseManager,
-    LinkRefusedError,
-    check_linkable_project,
-)
+from chronicler.core.database_manager import DatabaseManager
 from chronicler.core.file_staging import confine_to_directory, safe_display_name
 from chronicler.core.models import SYSTEM_TAGS, Chronicle, Snapshot
 from chronicler.core.rpc import service
+from chronicler.core.schema import LinkRefusedError, check_linkable_project
 from chronicler.core.services.transcript_service import TranscriptService
+from chronicler.core.snapshots import SnapshotStore
 from chronicler.core.sqlite import SQLiteChronicleRepository
 
 logger = logging.getLogger(__name__)
@@ -73,6 +71,7 @@ class ChronicleService:
     ):
         self.repository = repository
         self.db_manager = db_manager
+        self.snapshots = SnapshotStore(db_manager)
         self.transcripts = transcripts
         self.link_policy = link_policy or LinkPolicy()
 
@@ -186,7 +185,7 @@ class ChronicleService:
 
     async def list_snapshots(self, chronicle_id: UUID) -> list[Snapshot]:
         """The copies kept from before a clean, an import, a re-transcription or a restore."""
-        return await self.db_manager.list_snapshots(chronicle_id)
+        return await self.snapshots.list_snapshots(chronicle_id)
 
     async def restore_snapshot(self, chronicle_id: UUID, snapshot_name: str) -> Chronicle:
         """
@@ -194,7 +193,7 @@ class ChronicleService:
         replaces. The speaker count, duration and status in the workspace are read from the
         restored file again. See docs/storage.md.
         """
-        await self.db_manager.restore_project(chronicle_id, snapshot_name)
+        await self.snapshots.restore_project(chronicle_id, snapshot_name)
         return await self.hydrate_from_project(chronicle_id)
 
     async def delete_chronicle(self, chronicle_id: UUID) -> None:

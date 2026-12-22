@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from uuid import UUID
 
 from chronicler.core.audio_files import require_audio_track
-from chronicler.core.database_manager import LinkRefusedError
+from chronicler.core.schema import LinkRefusedError
 from chronicler.core.services.chronicle_service import ChronicleService
 from chronicler.core.services.task_service import TaskService
 from chronicler.core.services.transcript_service import TranscriptService

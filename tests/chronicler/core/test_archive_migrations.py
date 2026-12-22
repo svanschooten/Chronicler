@@ -8,7 +8,8 @@ from alembic import command
 from alembic.config import Config
 from sqlalchemy import create_engine
 
-from chronicler.core.database_manager import _MIGRATIONS_ROOT, DatabaseManager
+from chronicler.core.database_manager import DatabaseManager
+from chronicler.core.schema import _MIGRATIONS_ROOT
 from chronicler.core.sqlite import SQLiteChronicleRepository, SQLiteKnownSpeakerRepository
 
 BEFORE_UNUSED_COLUMNS_DROPPED = "b4d7e2a9c156"

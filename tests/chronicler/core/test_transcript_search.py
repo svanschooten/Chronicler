@@ -8,13 +8,15 @@ from alembic import command
 from alembic.config import Config
 from sqlalchemy import create_engine, update
 
-from chronicler.core.database_manager import _MIGRATIONS_ROOT, DatabaseManager
+from chronicler.core.database_manager import DatabaseManager
 from chronicler.core.models import Chronicle, TranscriptLine
 from chronicler.core.project_database import DBTranscriptLine
+from chronicler.core.schema import _MIGRATIONS_ROOT
 from chronicler.core.services.transcript_service import (
     MATCHES_PER_CHRONICLE,
     TranscriptService,
 )
+from chronicler.core.snapshots import SnapshotStore
 from chronicler.core.sqlite import SQLiteChronicleRepository, SQLiteTranscriptRepository
 from chronicler.core.sqlite.patterns import fts_query
 from tests.projects import register_chronicle
@@ -140,7 +142,7 @@ class TestChronicleSearch:
             for line in (await repo.get_lines())[:5]:
                 await repo.delete_line(line.id)
 
-        copy = await db_manager.snapshot_project("c", tmp_path / "copy.db")
+        copy = await SnapshotStore(db_manager).snapshot_project("c", tmp_path / "copy.db")
         await db_manager.close_all()
 
         with closing(sqlite3.connect(copy)) as connection:

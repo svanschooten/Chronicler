@@ -17,6 +17,7 @@ from chronicler.core.exports.srt import format_srt
 from chronicler.core.rpc import TempFile, service
 from chronicler.core.services.source_service import SourceService
 from chronicler.core.services.transcript_service import TranscriptService
+from chronicler.core.snapshots import SnapshotStore
 from chronicler.core.sqlite import SQLiteChronicleRepository
 
 logger = logging.getLogger(__name__)
@@ -91,7 +92,7 @@ class ExportService:
         )
 
         with tempfile.TemporaryDirectory() as workspace:
-            snapshot = await self.db_manager.snapshot_project(
+            snapshot = await SnapshotStore(self.db_manager).snapshot_project(
                 str(chronicle_id),
                 Path(workspace) / DATABASE_NAME,
             )

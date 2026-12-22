@@ -10,10 +10,12 @@ from sqlalchemy import select, text
 from sqlalchemy.exc import OperationalError
 
 from chronicler.core.database import DBChronicle
-from chronicler.core.database_manager import _MIGRATIONS_ROOT, DatabaseManager, NewerSchemaError
+from chronicler.core.database_manager import DatabaseManager
 from chronicler.core.file_staging import sanitize_stage_name
 from chronicler.core.models import Task, TaskStatus, TaskType
 from chronicler.core.project_database import DBSpeaker
+from chronicler.core.schema import _MIGRATIONS_ROOT, NewerSchemaError
+from chronicler.core.snapshots import SnapshotStore
 from chronicler.core.sqlite import SQLiteTaskRepository
 from chronicler.core.workspace_lock import WorkspaceLock, WorkspaceLockedError
 from tests.projects import forget_chronicle, register_chronicle
@@ -127,7 +129,7 @@ def _head_revision(chain: str) -> str:
     from alembic.config import Config
     from alembic.script import ScriptDirectory
 
-    from chronicler.core.database_manager import _MIGRATIONS_ROOT
+    from chronicler.core.schema import _MIGRATIONS_ROOT
 
     cfg = Config()
     cfg.set_main_option("script_location", str(_MIGRATIONS_ROOT / chain))
@@ -267,7 +269,7 @@ class TestProjectSnapshots:
             await session.commit()
 
         destination = tmp_path / "out" / "project.db"
-        await db_manager.snapshot_project(chronicle_id, destination)
+        await SnapshotStore(db_manager).snapshot_project(chronicle_id, destination)
 
         assert destination.exists()
         copy = DatabaseManager(tmp_path / "elsewhere")
@@ -290,7 +292,9 @@ class TestProjectSnapshots:
             session.add(DBSpeaker(name="Before"))
             await session.commit()
 
-        await db_manager.snapshot_project(chronicle_id, tmp_path / "out" / "project.db")
+        await SnapshotStore(db_manager).snapshot_project(
+            chronicle_id, tmp_path / "out" / "project.db"
+        )
 
         async with await db_manager.get_project_session(chronicle_id) as session:
             session.add(DBSpeaker(name="After"))
@@ -312,7 +316,7 @@ class TestProjectSnapshots:
             await session.commit()
 
         destination = tmp_path / "out" / "project.db"
-        await db_manager.snapshot_project("linked", destination)
+        await SnapshotStore(db_manager).snapshot_project("linked", destination)
 
         assert destination.exists()
         assert not (tmp_path / "chronicles" / "linked").exists()
@@ -327,7 +331,9 @@ class TestProjectSnapshots:
         await register_chronicle(db_manager, "moved", gone)
 
         with pytest.raises(FileNotFoundError):
-            await db_manager.snapshot_project("moved", tmp_path / "out" / "project.db")
+            await SnapshotStore(db_manager).snapshot_project(
+                "moved", tmp_path / "out" / "project.db"
+            )
 
         assert not gone.parent.exists()
         assert not (tmp_path / "out").exists()
@@ -339,7 +345,7 @@ class TestProjectSnapshots:
         await register_chronicle(db_manager, "known")
 
         with pytest.raises(LookupError):
-            await db_manager.snapshot_project("unknown", tmp_path / "out.db")
+            await SnapshotStore(db_manager).snapshot_project("unknown", tmp_path / "out.db")
 
         assert not (tmp_path / "chronicles" / "unknown").exists()
         await db_manager.close_all()
@@ -355,7 +361,7 @@ class TestProjectSnapshots:
         destination.write_text("not a database")
 
         with pytest.raises(FileExistsError):
-            await db_manager.snapshot_project("whatever", destination)
+            await SnapshotStore(db_manager).snapshot_project("whatever", destination)
 
         assert destination.read_text() == "not a database"
 
@@ -375,7 +381,7 @@ class TestProjectSnapshots:
             await session.commit()
 
         destination = tmp_path / "it's here" / "project.db"
-        await db_manager.snapshot_project("quoted", destination)
+        await SnapshotStore(db_manager).snapshot_project("quoted", destination)
 
         assert destination.exists()
 

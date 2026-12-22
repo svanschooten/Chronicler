@@ -20,9 +20,9 @@ from typing import Any
 
 import flet as ft
 
-from chronicler.core.database_manager import NewerSchemaError
 from chronicler.core.formatting import format_timestamp, looks_synthetic
 from chronicler.core.models import Chronicle, TranscriptLine
+from chronicler.core.schema import NewerSchemaError
 from chronicler.core.services.transcript_service import TranscriptService
 from chronicler.core.sqlite.known_speaker_repository import normalize_speaker_name
 from chronicler.desktop.dialogs import confirm
