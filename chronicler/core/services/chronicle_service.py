@@ -273,17 +273,25 @@ _move_lock = threading.Lock()
 def _move_into(directory: Path, source: Path, name: str) -> Path:
     """
     Moves `source` into `directory` as `name`, or as "name (1)" and so on if that is taken.
-    Between disks this is a full copy, so run it in a thread. One at a time: choosing a free
-    name and taking it are two steps, and two files with one name could otherwise both get it.
+    Between disks this is a full copy, so run it in a thread. It arrives under a hidden name,
+    which is never listed as a track, and gets its own once it is complete.
     """
     stem, suffix = Path(name).stem, Path(name).suffix
-    with _move_lock:
-        dest = directory / name
-        counter = 1
-        while dest.exists():
-            dest = directory / f"{stem} ({counter}){suffix}"
-            counter += 1
-        shutil.move(source, dest)
+    arriving = directory / f".{source.name}.part"
+    try:
+        shutil.move(source, arriving)
+        # One at a time: choosing a free name and taking it are two steps, and two files
+        # with one name could otherwise both get it.
+        with _move_lock:
+            dest = directory / name
+            counter = 1
+            while dest.exists():
+                dest = directory / f"{stem} ({counter}){suffix}"
+                counter += 1
+            arriving.rename(dest)
+    except BaseException:
+        arriving.unlink(missing_ok=True)
+        raise
     return dest
 
 
