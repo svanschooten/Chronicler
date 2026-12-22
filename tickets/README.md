@@ -345,6 +345,7 @@ Internal only, apart from 096. These move code that wave 12 fixes, so they come 
 Found while checking 098 in a real client.
 
 - [x] [099-M17 Esc and Alt+arrows do nothing in the transcript editor](099-M17_editor_keys_not_sent.md) · medium · XS
+- [x] [100-H7 Installing a component turns off the others](100-H7_component_install_replaces.md) · high · XS
 
 ### Wave 14: one release format
 
