@@ -207,12 +207,23 @@ def test_only_a_working_task_gets_a_progress_bar(make_view):
 
 @pytest.mark.parametrize("status", [TaskStatus.FAILED, TaskStatus.DONE])
 def test_finished_tasks_offer_a_retry_button_carrying_the_task_id(make_view, status):
-    task = Task(type=TaskType.IMPORT, status=status)
+    task = Task(type=TaskType.SUMMARIZE, status=status)
 
     (button,) = _retry_buttons(make_view().create_task_row(task))
 
     assert button.data == task.id
     assert button.on_click is not None
+
+
+@pytest.mark.parametrize(
+    ("status", "offered"),
+    [(TaskStatus.DONE, 0), (TaskStatus.FAILED, 1), (TaskStatus.CANCELLED, 1)],
+)
+def test_an_import_can_be_run_again_only_while_it_still_has_its_file(make_view, status, offered):
+    """Ticket 090: the staged file is deleted once its import has succeeded."""
+    task = Task(type=TaskType.IMPORT, status=status)
+
+    assert len(_retry_buttons(make_view().create_task_row(task))) == offered
 
 
 @pytest.mark.parametrize("status", [TaskStatus.PENDING, TaskStatus.WORKING])

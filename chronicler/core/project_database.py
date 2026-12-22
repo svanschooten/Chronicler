@@ -69,7 +69,7 @@ class DBAudioSource(ProjectBase):
 
 class DBSavedResult(ProjectBase):
     """
-    The result id of a task run whose lines were appended, written with them. The lines
+    The result id of an import run, written with the lines it saved. The lines
     cannot tell: a clean can merge them away. See docs/tasks.md.
     """
 

@@ -178,7 +178,7 @@ async def test_import_transcript_into_an_empty_chronicle_skips_the_prompt(
 )
 @pytest.mark.asyncio
 async def test_import_transcript_over_an_existing_transcript_honours_the_choice(
-    make_coordinator, picked_file, choice, expect_queued, expect_append
+    make_coordinator, imports_dir, picked_file, choice, expect_queued, expect_append
 ):
     """
     A second transcript import would silently destroy the first, so it has to ask first -
@@ -198,6 +198,7 @@ async def test_import_transcript_over_an_existing_transcript_honours_the_choice(
     if not expect_queued:
         task_service.queue_import.assert_not_awaited()
         assert message is None
+        assert list(imports_dir.iterdir()) == [], "nothing is staged before the answer"
     else:
         task_service.queue_import.assert_awaited_once()
         assert task_service.queue_import.call_args.kwargs["append"] is expect_append

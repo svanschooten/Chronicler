@@ -368,6 +368,21 @@ on the client's machine, and the server would look for it on its own disk.
 `hydrate_from_project` (which runs `reconcile`) is separate from the link so it can be re-run — the chronicle
 view's *Identify speakers* covers the speaker half of the same job.
 
+## Staged files
+
+A picked file is copied into the workspace's `imports/` (or uploaded there by a thin client)
+under a random name, so the worker has a copy of its own to read. It does not stay:
+
+- Audio is moved on to the chronicle's `sources/`.
+- A transcript is deleted once its import is saved. A failed import keeps it, because a
+  retry reads it again.
+- An upload that breaks off removes what it had written.
+- `init_archive` removes what is left over when the workspace opens, before any worker
+  starts: every staged file that no PENDING, WORKING, FAILED or CANCELLED task names.
+
+Only files with a staged name (`is_staged_name`) are ever deleted. A file someone put in
+`imports/` by hand may be their only copy.
+
 ## Exporting a Chronicle as an archive
 
 `ExportService.export_zip(chronicle_id, include_sources=False)` packs one chronicle

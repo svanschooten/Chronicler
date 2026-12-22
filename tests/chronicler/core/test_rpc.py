@@ -1,3 +1,4 @@
+import asyncio
 import inspect
 import io
 from pathlib import Path
@@ -6,6 +7,7 @@ import pytest
 import pytest_asyncio
 from httpx import ASGITransport, AsyncClient
 from pydantic import BaseModel
+from starlette.datastructures import UploadFile
 
 from chronicler.core.remote import RemoteServiceProxy
 from chronicler.core.rpc import RpcServer, exposed_methods, service
@@ -207,6 +209,35 @@ async def test_upload_rejects_oversized_file(tmp_path, build_upload_app, monkeyp
         response = await client.post("/upload", files=files, headers={"X-API-Key": "test-key"})
         assert response.status_code == 413
 
+    assert list(upload_dir.iterdir()) == []
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("error", [OSError("disk full"), asyncio.CancelledError()])
+async def test_an_upload_that_breaks_off_leaves_no_partial_file(
+    tmp_path, build_upload_app, monkeypatch, error
+):
+    app, upload_dir = await build_upload_app(tmp_path)
+    monkeypatch.setattr(RpcServer, "UPLOAD_CHUNK_SIZE", 4)
+    read = UploadFile.read
+    chunks = 0
+
+    async def breaking_read(self, size=-1):
+        nonlocal chunks
+        chunks += 1
+        if chunks > 2:
+            assert len(list(upload_dir.iterdir())) == 1
+            raise error
+        return await read(self, size)
+
+    monkeypatch.setattr(UploadFile, "read", breaking_read)
+    transport = ASGITransport(app=app)
+    async with AsyncClient(transport=transport, base_url="http://test") as client:
+        files = {"file": ("big.wav", io.BytesIO(b"x" * 100), "audio/wav")}
+        with pytest.raises(type(error)):
+            await client.post("/upload", files=files, headers={"X-API-Key": "test-key"})
+
+    assert chunks > 2
     assert list(upload_dir.iterdir()) == []
 
 

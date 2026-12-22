@@ -10,6 +10,7 @@ from uuid import uuid4
 import pytest
 
 from chronicler.core.database_manager import DatabaseManager
+from chronicler.core.file_staging import sanitize_stage_name
 from chronicler.core.models import Chronicle, Task, TaskType, TranscriptLine
 from chronicler.core.processing.handlers import CleanHandler, ImportHandler
 from chronicler.core.processing.importers import DefaultImporter, RegexImporter
@@ -438,9 +439,14 @@ async def test_a_slow_pattern_does_not_stall_the_event_loop_during_an_import(tmp
         handlers = ImportHandler(db_manager)
         transcript_file = db_manager.get_imports_path() / "transcript.txt"
         transcript_file.write_text("\n".join(["a" * 5000 + "!"] * 50))
+        chronicle_id = uuid4()
+        await register_chronicle(db_manager, chronicle_id)
+        # Opened here, so its migrations are not part of what is measured.
+        async with await db_manager.get_project_session(chronicle_id):
+            pass
         task = Task(
             type=TaskType.IMPORT,
-            chronicle_id=uuid4(),
+            chronicle_id=chronicle_id,
             data=json.dumps({"file_path": str(transcript_file), "regex": r"(\w+\s?)*$"}),
         )
 
@@ -646,5 +652,90 @@ async def test_running_a_finished_append_again_adds_its_lines_again(tmp_path):
         await handlers.handle_import(task, _noop_progress)
 
         assert await _texts(db_manager, task) == ["old", "hello", "there", "hello", "there"]
+    finally:
+        await db_manager.close_all()
+
+
+async def _staged_task(db_manager: DatabaseManager, text: str = "Alice: hello\n", **data) -> Task:
+    """An import of a file staged the way the app does it, into an empty chronicle."""
+    chronicle_id = uuid4()
+    await register_chronicle(db_manager, chronicle_id)
+    staged = db_manager.get_imports_path() / sanitize_stage_name("notes.txt")
+    staged.write_text(text)
+    return Task(
+        type=TaskType.IMPORT,
+        chronicle_id=chronicle_id,
+        data=json.dumps({"file_path": str(staged), **data}),
+    )
+
+
+@pytest.mark.asyncio
+async def test_a_finished_import_deletes_its_staged_file(tmp_path):
+    """Ticket 090: every imported transcript stayed in imports/ for good."""
+    db_manager = DatabaseManager(tmp_path)
+    await db_manager.init_archive()
+    try:
+        task = await _staged_task(db_manager)
+
+        await ImportHandler(db_manager).handle_import(task, _noop_progress)
+
+        assert await _texts(db_manager, task) == ["hello"]
+        assert list(db_manager.get_imports_path().iterdir()) == []
+    finally:
+        await db_manager.close_all()
+
+
+@pytest.mark.asyncio
+async def test_a_file_chronicler_did_not_stage_is_not_deleted(tmp_path):
+    """Someone put it there by hand, so it may be their only copy."""
+    db_manager = DatabaseManager(tmp_path)
+    await db_manager.init_archive()
+    try:
+        task = await _staged_task(db_manager)
+        own = db_manager.get_imports_path() / "my notes.txt"
+        own.write_text("Alice: hello\n")
+        task.data = json.dumps({"file_path": str(own)})
+
+        await ImportHandler(db_manager).handle_import(task, _noop_progress)
+
+        assert own.exists()
+    finally:
+        await db_manager.close_all()
+
+
+@pytest.mark.asyncio
+async def test_a_failed_import_keeps_its_file_so_it_can_be_retried(tmp_path):
+    db_manager = DatabaseManager(tmp_path)
+    await db_manager.init_archive()
+    try:
+        task = await _staged_task(db_manager)
+        handlers = ImportHandler(db_manager)
+        with (
+            patch.object(ImportHandler, "attach_speakers", side_effect=RuntimeError("locked")),
+            pytest.raises(RuntimeError, match="locked"),
+        ):
+            await handlers.handle_import(task, _noop_progress)
+
+        await handlers.handle_import(task, _noop_progress)
+
+        assert await _texts(db_manager, task) == ["hello"]
+    finally:
+        await db_manager.close_all()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("append", [True, False])
+async def test_an_import_cut_off_after_its_file_was_deleted_finishes(tmp_path, append):
+    """A crash before the DONE write runs the task again, with nothing left to read."""
+    db_manager = DatabaseManager(tmp_path)
+    await db_manager.init_archive()
+    try:
+        task = await _staged_task(db_manager, append=append)
+        handlers = ImportHandler(db_manager)
+        await handlers.handle_import(task, _noop_progress)
+
+        await handlers.handle_import(task, _noop_progress)
+
+        assert await _texts(db_manager, task) == ["hello"]
     finally:
         await db_manager.close_all()
