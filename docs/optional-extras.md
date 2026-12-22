@@ -48,36 +48,22 @@ That distinction is why `missing_message()` takes the exception. An `ImportError
 pip can fix it. Anything else, for an extra with `system_packages`, means the Python
 package is there and its library is not — a different problem with a different answer.
 
-## A release ships them; a checkout installs them
+## A release downloads them; a checkout installs them
 
-Since the binaries started being built with the extras installed, a packaged Chronicler
-transcribes, normalises and records out of the box. The release workflow installs
-`.[transcription,normalization,recording,server]` before PyInstaller runs, and PyInstaller
-collects what it finds — the imports are inside functions, which its analysis follows.
-This is not free: the Linux binary goes from roughly 57 MB to roughly 170 MB.
+A release holds none of the extras. Transcription, normalisation, recording and the server
+are components there: installed from a terminal, from the hash-pinned locks the release
+ships. See [runtime-build.md](runtime-build.md#components).
 
-The Linux job also installs `libportaudio2` first. `sounddevice`'s Linux wheel contains
-no PortAudio — it binds to the system library, and PyInstaller's hook copies whatever
-`ctypes.util.find_library` turns up. Without it the hook logs a warning and the packaged
-build cannot record. The Windows wheel ships its own DLL and needs nothing.
+`llm` is not a component. `llama-cpp-python` has no wheels on PyPI to pin, and the
+OpenAI-compatible path, which is how most people reach a model, needs nothing at all. A
+local `.gguf` therefore means a source install.
 
-`llm` is deliberately left out. `llama-cpp-python` is large and CPU-feature specific, and
-the OpenAI-compatible path — which is how most people reach a model — needs nothing at
-all. A local `.gguf` therefore still means a source install.
+### pip is never offered in a release
 
-### Nothing can be installed from a packaged build
-
-`can_install()` returns False whenever `sys.frozen` is set, and that is not a policy
-choice:
-
-* there is no pip in the bundle;
-* `sys.prefix` and `sys.base_prefix` are both the extraction directory, so the virtualenv
-  check cannot pass, and the `site-packages` it names does not exist;
-* `sys.executable` is **Chronicler**, so `sys.executable -m pip install …` would relaunch
-  the app with arguments argparse rejects rather than install anything.
-
-So `missing_message()` does not name a pip command in a packaged build. It says the
-feature is not included in this build, which is the whole truth there.
+`can_install()` returns False in the embedded runtime. pip would work there, but whatever it
+installed would be gone after the next update. So `missing_message()` names the
+`components install` command instead, or says the feature is not included in this build when
+there is no component for it.
 
 ## Server mode checks before it asks anything
 
@@ -101,8 +87,10 @@ to fail.
 
 `is_usable()` is `is_available() or can_install()`: a source checkout missing an extra is
 one prompt away from having it, so the button stays live and `ExtraInstaller` does its
-job. A packaged build missing one is not, so the button greys out and its tooltip says
-so. The install prompt that used to appear and then fail is gone.
+job. A packaged build missing one is not, so the button greys out and its tooltip says how
+to install it (`unavailable_message()`), or which system library is missing. Transcribe and
+Normalize do the same, except in a thin client: there the component is missing on the
+server, so the tooltip only says that it is not available. The install prompt that used to appear and then fail is gone.
 
 Recording asks locally on purpose — the microphone is on the machine running the UI in
 every deployment mode. Transcription and normalisation run in the worker, which is the

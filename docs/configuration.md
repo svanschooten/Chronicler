@@ -115,7 +115,7 @@ The desktop has a wizard; the server does not, because it often has no terminal 
 | `server` | `configure_server` | `core/wizard.py`, from flags or the environment |
 
 The packaged desktop build is windowless and has no stdin at all - see
-[packaging.md](packaging.md) - so `__main__.main()` never prompts for it, and
+[runtime-build.md](runtime-build.md#the-desktop-has-no-console) - so `__main__.main()` never prompts for it, and
 `desktop.main.start()` gates the Flet wizard on `validate_for_mode()` inside the Flet
 session so it can draw. Both write the same `Settings` fields. The Flet one covers only full
 stack and thin client, and asks for the language first, rebuilding every step from `t()`.

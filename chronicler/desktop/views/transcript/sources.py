@@ -5,7 +5,8 @@ from collections.abc import Callable
 
 import flet as ft
 
-from chronicler.core.config import Settings, get_settings
+from chronicler.core import extras
+from chronicler.core.config import Mode, Settings, get_settings
 from chronicler.core.models import AudioSource, Chronicle, SourceState
 from chronicler.core.services.source_service import SourceService
 from chronicler.core.services.task_service import TaskService
@@ -125,7 +126,7 @@ class SourcesPanel(ft.Column):
                             self.normalize_source_clicked,
                             t("sources.normalize"),
                             enabled=self.can("normalize"),
-                            disabled_tooltip=t("sources.normalize_unavailable"),
+                            disabled_tooltip=self._unavailable("normalization", "normalize"),
                         )
                     ]
                 ),
@@ -135,7 +136,7 @@ class SourcesPanel(ft.Column):
                     self.transcribe_source_clicked,
                     t("transcribe.start_again") if source.is_transcribed else t("transcribe.start"),
                     enabled=self.can("transcribe"),
-                    disabled_tooltip=t("sources.transcribe_unavailable"),
+                    disabled_tooltip=self._unavailable("transcription", "transcribe"),
                 ),
             ],
         )
@@ -149,6 +150,15 @@ class SourcesPanel(ft.Column):
         its extras that decide, not this machine's. See docs/deployment-and-rpc.md.
         """
         return self.capabilities is None or capability in self.capabilities()
+
+    def _unavailable(self, extra: str, action: str) -> str:
+        """
+        What a greyed-out action says: how to install what it needs, unless that is missing
+        on a server, where whoever sits here cannot install it.
+        """
+        if self.settings.desktop_mode is Mode.THIN_CLIENT:
+            return t(f"sources.{action}_unavailable")
+        return extras.missing_message(extra)
 
     def _source_action(
         self,

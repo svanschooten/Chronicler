@@ -1,4 +1,4 @@
-"""The release workflow's check that the tag and the source name the same version."""
+"""The release workflow: the check of the tag against the source, and what a release holds."""
 
 import os
 import subprocess
@@ -54,5 +54,54 @@ def test_the_check_reads_the_tagged_commit_and_comes_before_every_build():
     jobs = _jobs()
     [checkout] = [s for s in jobs["version"]["steps"] if "checkout" in s.get("uses", "")]
     assert checkout["with"]["ref"] == "${{ github.event.release.tag_name || inputs.tag }}"
-    for job in ("pack", "runtime"):
-        assert "version" in jobs[job]["needs"]
+    assert {"version", "checks"} <= set(jobs["runtime"]["needs"])
+
+
+def test_the_embedded_runtime_is_the_only_build():
+    """Ticket 059."""
+    assert set(_jobs()) == {"version", "checks", "runtime", "release"}
+
+
+@pytest.mark.skipif(sys.platform == "win32", reason="a runner's bash, not Windows' own")
+@pytest.mark.parametrize(
+    ("platform", "built", "released"),
+    [
+        ("linux", ["Chronicler-console"], {"Chronicler": "Chronicler-console"}),
+        (
+            "windows",
+            ["Chronicler-gui.exe", "Chronicler-console.exe"],
+            {
+                "Chronicler.exe": "Chronicler-gui.exe",
+                "Chronicler-cli.exe": "Chronicler-console.exe",
+            },
+        ),
+    ],
+)
+def test_the_released_files_have_plain_names(tmp_path, platform, built, released):
+    [script] = [
+        step["run"]
+        for step in _jobs()["runtime"]["steps"]
+        if step.get("name") == "Name the release assets"
+    ]
+    (tmp_path / "dist" / "runtime").mkdir(parents=True)
+    for name in built:
+        (tmp_path / "dist" / "runtime" / name).write_text(name)
+
+    subprocess.run(
+        ["bash", "-e", "-c", script.replace("${{ matrix.platform }}", platform)],
+        cwd=tmp_path,
+        check=True,
+    )
+
+    files = {file.name: file.read_text() for file in (tmp_path / "release").iterdir()}
+    assert files == released
+
+
+def test_a_release_holds_the_builds_and_not_the_test_reports():
+    """The CI jobs run in the same workflow, so their reports are among its artifacts."""
+    jobs = _jobs()
+    [upload] = [s for s in jobs["runtime"]["steps"] if "upload-artifact" in s.get("uses", "")]
+    [download] = [s for s in jobs["release"]["steps"] if "download-artifact" in s.get("uses", "")]
+
+    assert download["with"]["pattern"] == "runtime-*"
+    assert upload["with"]["name"].startswith("runtime-")

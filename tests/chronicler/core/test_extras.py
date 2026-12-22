@@ -209,43 +209,6 @@ class TestInstall:
         invalidate.assert_called_once()
 
 
-class TestPackagedBuilds:
-    """
-    A PyInstaller build has no pip, `sys.prefix` and `sys.base_prefix` are both the
-    extraction directory, and `sys.executable` is Chronicler itself - so the install path
-    cannot work there and must not be offered. See docs/optional-extras.md.
-    """
-
-    def test_a_frozen_build_cannot_install(self, monkeypatch):
-        monkeypatch.setattr(extras.sys, "frozen", True, raising=False)
-
-        assert extras.can_install() is False
-
-    def test_a_frozen_build_is_recognised(self, monkeypatch):
-        monkeypatch.setattr(extras.sys, "frozen", True, raising=False)
-
-        assert extras.is_frozen() is True
-
-    def test_a_normal_interpreter_is_not_frozen(self):
-        assert extras.is_frozen() is False
-
-    def test_the_message_does_not_name_a_pip_command_that_cannot_be_run(self, monkeypatch):
-        monkeypatch.setattr(extras.sys, "frozen", True, raising=False)
-
-        message = extras.missing_message("transcription")
-
-        assert "pip" not in message
-        assert "this build" in message
-
-    def test_a_missing_system_library_is_still_reported_as_itself(self, monkeypatch):
-        """That one is true whether or not the build is packaged, and is actionable."""
-        monkeypatch.setattr(extras.sys, "frozen", True, raising=False)
-
-        message = extras.missing_message("recording", OSError("PortAudio library not found"))
-
-        assert "libportaudio2" in message
-
-
 class TestEmbeddedRuntime:
     """
     The embedded runtime is a real Python, so pip would work - but whatever it installed
@@ -275,6 +238,45 @@ class TestEmbeddedRuntime:
 
         assert "components install transcription" in message
         assert "pip" not in message
+
+    @pytest.mark.parametrize(
+        ("platform", "command"),
+        [("linux", "./Chronicler components"), ("win32", "Chronicler-cli.exe components")],
+    )
+    def test_the_message_names_the_file_that_can_install(
+        self, runtime, monkeypatch, platform, command
+    ):
+        """On Windows the desktop executable has no console to show the download in."""
+        monkeypatch.setattr(extras.sys, "platform", platform)
+
+        assert command in extras.missing_message("transcription")
+
+    @pytest.mark.parametrize(("platform", "named"), [("linux", True), ("win32", False)])
+    def test_a_component_names_the_system_library_it_also_needs(
+        self, runtime, monkeypatch, platform, named
+    ):
+        """The Windows wheel brings its own PortAudio."""
+        (runtime / "component-recording.lock").write_text("sounddevice==0.5.6\n")
+        monkeypatch.setattr(extras.sys, "platform", platform)
+
+        message = extras.missing_message("recording")
+
+        assert ("libportaudio2" in message) is named
+        assert message.endswith("components install recording")
+
+    @pytest.mark.parametrize(
+        ("error", "expected"),
+        [
+            (ImportError("nope"), "components install recording"),
+            (OSError("PortAudio library not found"), "needs the system library libportaudio2"),
+            (RuntimeError("no sound server"), "no sound server"),
+        ],
+    )
+    def test_the_unavailable_message_follows_what_went_wrong(self, runtime, error, expected):
+        (runtime / "component-recording.lock").write_text("sounddevice==0.5.6\n")
+
+        with patch.object(extras.importlib, "import_module", side_effect=error):
+            assert expected in extras.unavailable_message("recording")
 
     def test_an_extra_without_a_lock_is_not_in_this_build(self, runtime):
         message = extras.missing_message("llm")

@@ -313,7 +313,6 @@ MESSAGES = {
         "normalize": "Dit spoor normaliseren",
         "normalize_unavailable": "Volumenormalisatie is hier niet beschikbaar",
         "transcribe_unavailable": "Transcriptie is hier niet beschikbaar",
-        "record_unavailable": "Opnemen is niet beschikbaar in deze build",
         "normalized": "Genormaliseerd",
         "failed": "Mislukt",
         "record": "Nieuwe bron opnemen",

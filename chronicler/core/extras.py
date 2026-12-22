@@ -116,14 +116,18 @@ def is_available(name: str) -> bool:
     A real import, not a find_spec check: a binding whose system library is absent
     imports and then raises. See docs/optional-extras.md.
     """
-    extra = get_extra(name)
+    return import_error(name) is None
+
+
+def import_error(name: str) -> Exception | None:
+    """What importing `name`'s modules raises right now, or None when they all import."""
     try:
-        for module in extra.modules:
+        for module in get_extra(name).modules:
             importlib.import_module(module)
-    except Exception:
+    except Exception as error:
         logger.debug(f"Extra {name!r} is unavailable", exc_info=True)
-        return False
-    return True
+        return error
+    return None
 
 
 def download_estimate(name: str) -> str:
@@ -141,18 +145,18 @@ def missing_message(name: str, error: BaseException | None = None) -> str:
             f"({extra.apt_hint})."
         )
 
-    if is_frozen():
-        # Naming a pip command here would be a lie: there is no environment to install
-        # into. A release bundles the extras, so this only happens on a build that left
-        # one out deliberately.
-        return f"{extra.purpose} is not included in this build of Chronicler."
-
     if is_embedded_runtime():
         if not is_component(name):
             return f"{extra.purpose} is not included in this build of Chronicler."
+        # The names the release workflow gives the files. The Windows desktop executable
+        # has no console, so there the command needs the other one.
+        program = "Chronicler-cli.exe" if sys.platform == "win32" else "./Chronicler"
+        system = ""
+        if extra.system_packages and sys.platform != "win32":
+            system = f"It also needs {', '.join(extra.system_packages)} ({extra.apt_hint}). "
         return (
-            f"{extra.purpose} is a downloadable component. Install it by running the "
-            f"Chronicler executable with: components install {extra.name}"
+            f"{extra.purpose} is a downloadable component. {system}Install it from a "
+            f"terminal, then start Chronicler again: {program} components install {extra.name}"
         )
 
     message = f"{extra.purpose} requires the '{extra.name}' extra ({extra.pip_extra})."
@@ -161,9 +165,16 @@ def missing_message(name: str, error: BaseException | None = None) -> str:
     return message
 
 
-def is_frozen() -> bool:
-    """Whether this is a PyInstaller build rather than a Python installation."""
-    return bool(getattr(sys, "frozen", False))
+def unavailable_message(name: str) -> str:
+    """
+    Why `name` does not work on this machine, for a button that is greyed out. A disabled
+    button cannot be clicked, so its tooltip is the only place to say what to do.
+    """
+    error = import_error(name)
+    if error is None or isinstance(error, (ImportError, OSError)):
+        return missing_message(name, error)
+    # Installed, and its library too: PortAudio without a sound server, for one.
+    return f"{get_extra(name).purpose} is not possible here: {error}"
 
 
 def is_embedded_runtime() -> bool:
@@ -183,16 +194,10 @@ def can_install() -> bool:
     """
     Whether this interpreter's environment can be written to by pip.
 
-    Never in a packaged build. There is no pip in the bundle, `sys.prefix` and
-    `sys.base_prefix` are both the extraction directory, and `sys.executable` is
-    Chronicler itself - so `sys.executable -m pip install` would relaunch the app with
-    nonsense arguments rather than install anything. A release ships the extras instead;
-    see docs/optional-extras.md.
-
-    Not through pip in the embedded runtime either: an unpinned package installed into it
+    Not in the embedded runtime: pip works there, but an unpinned package installed into it
     is gone after the next update. Components install from the locks it ships instead.
     """
-    if is_frozen() or is_embedded_runtime():
+    if is_embedded_runtime():
         return False
     if sys.prefix != sys.base_prefix:
         return True

@@ -1,43 +1,5 @@
 import argparse
 import logging
-import sys
-
-logger = logging.getLogger(__name__)
-
-
-def attach_windows_console() -> bool:
-    """
-    Reconnects a windowless Windows build to the terminal it was launched from.
-
-    The packaged executable is built for the GUI subsystem so double-clicking it does not
-    flash up a console (see Chronicler.spec). The cost is that it gets no console at all,
-    not even the one it was started from, leaving `--help`, `chronicler server` and the
-    console wizard with nowhere to write or read.
-
-    AttachConsole borrows the parent's console when there is one. When there isn't - a
-    double-click, or a detached service - it fails, and the caller carries on as a pure GUI
-    app. Running from source is unaffected: the process already owns a console, so the
-    call fails with ERROR_ACCESS_DENIED and the working streams are left alone.
-    """
-    if sys.platform != "win32":
-        return False
-
-    import ctypes
-
-    attach_parent_process = -1
-    if not ctypes.windll.kernel32.AttachConsole(attach_parent_process):
-        return False
-
-    for stream, device, mode in (
-        ("stdin", "CONIN$", "r"),
-        ("stdout", "CONOUT$", "w"),
-        ("stderr", "CONOUT$", "w"),
-    ):
-        try:
-            setattr(sys, stream, open(device, mode, buffering=1))
-        except OSError:
-            logger.debug(f"Could not reopen {stream} on the parent console", exc_info=True)
-    return True
 
 
 def main():
@@ -50,8 +12,6 @@ def main():
     flags or environment variables, and asks only when a terminal is attached, so it can
     start under Docker or systemd. See docs/configuration.md.
     """
-    attach_windows_console()
-
     parser = argparse.ArgumentParser(prog="chronicler")
     parser.add_argument(
         "mode",

@@ -321,7 +321,6 @@ MESSAGES = {
         "normalize": "Diese Spur normalisieren",
         "normalize_unavailable": "Lautheitsnormalisierung ist hier nicht verfuegbar",
         "transcribe_unavailable": "Transkription ist hier nicht verfuegbar",
-        "record_unavailable": "Aufnahme ist in diesem Build nicht verfuegbar",
         "normalized": "Normalisiert",
         "failed": "Fehlgeschlagen",
         "record": "Neue Quelle aufnehmen",

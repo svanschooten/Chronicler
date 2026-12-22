@@ -305,11 +305,27 @@ class TestRecordButton:
 
     def test_a_build_that_cannot_record_says_so_instead_of_erroring(self, make_view):
         """A packaged build without it cannot be fixed from a dialog, so it does not open one."""
-        with patch("chronicler.core.extras.is_usable", return_value=False):
+        with (
+            patch("chronicler.core.extras.is_usable", return_value=False),
+            patch("chronicler.core.extras.import_error", return_value=ImportError("nope")),
+            patch("chronicler.core.extras.is_embedded_runtime", return_value=True),
+            patch("chronicler.core.extras.is_component", return_value=True),
+        ):
             button = make_view()._record_button()
 
         assert button.disabled is True
-        assert "not available" in button.tooltip
+        assert "components install recording" in button.tooltip
+
+    def test_a_missing_system_library_is_named_on_the_button(self, make_view):
+        """The component is installed, so saying to install it again would lead nowhere."""
+        with (
+            patch("chronicler.core.extras.is_usable", return_value=False),
+            patch("chronicler.core.extras.import_error", return_value=OSError("no PortAudio")),
+        ):
+            button = make_view()._record_button()
+
+        assert "libportaudio2" in button.tooltip
+        assert "components install" not in button.tooltip
 
 
 class TestFocusedReader:

@@ -1,30 +1,38 @@
 # The embedded-runtime build
 
-`scripts/runtime/`, `.github/workflows/release-workflow.yml` (`runtime` job)
+`scripts/runtime/`, `.github/workflows/release-workflow.yml`
 
-A second release format next to the PyInstaller build. Instead of freezing everything into
-one binary, a [PyApp](https://github.com/ofek/pyapp) launcher embeds a small, real Python
-installation with only the base dependencies. Transcription, normalisation, recording and
-the server are **components**: downloaded later, from PyPI, pinned by hash to exactly what
-this build was tested with.
+The release format for Linux and Windows. Instead of freezing everything into one binary, a
+[PyApp](https://github.com/ofek/pyapp) launcher embeds a small, real Python installation
+with only the base dependencies. Transcription, normalisation, recording and the server are
+**components**: downloaded later, from PyPI, pinned by hash to exactly what this build was
+tested with.
 
-| | PyInstaller build | Embedded runtime |
-| - | ----------------- | ---------------- |
-| Linux binary | ~164 MB, everything bundled | ~59 MB, components downloaded later |
-| Startup | unpacks ~447 MB to a temp dir on every launch | unpacks once (~1.4 s), then ~0.05 s |
-| Adding a feature later | impossible - no pip, no environment | `components install <name>` |
-| Offline | yes | yes, for everything already installed |
+| Release asset | For |
+| ------------- | --- |
+| `Chronicler` | Linux: the desktop, `server` and `components` |
+| `Chronicler.exe` | Windows: the desktop, without a console window |
+| `Chronicler-cli.exe` | Windows: `server` and `components`, from a terminal |
 
-Release assets: `Chronicler-modular` on Linux; on Windows `Chronicler-modular.exe` for the
-desktop and `Chronicler-modular-cli.exe` for `server` and the `components` commands.
+The binary is about 59 MB on Linux. It unpacks once (~1.4 s) and then starts in ~0.05 s.
 
-## Why not load packages into the PyInstaller build
+## The PyInstaller build it replaced
 
-That was considered and rejected. A frozen app only contains the standard-library modules
-its analysis found, its own bundled modules shadow anything added later, and a package
-built against a different interpreter fails in ways that only show on a user's machine.
-PyInstaller's maintainers advise against it for exactly these reasons. A standalone
-CPython is a normal interpreter, so none of that applies.
+Up to 1.2.3 a release also held a PyInstaller build, under the names `Chronicler` and
+`Chronicler.exe`; this one was called `Chronicler-modular`. It is gone since ticket 059.
+Coming from it:
+
+* Transcription, normalisation, recording and the server were inside it. Now they are
+  [installed once](#components).
+* On Linux it carried PortAudio. Now recording needs the system's own: `libportaudio2`.
+* On Windows, `Chronicler.exe server` borrowed the terminal it was started from. Now
+  `Chronicler-cli.exe server` does that job.
+
+Loading packages into a PyInstaller build was considered and rejected. A frozen app only
+contains the standard-library modules its analysis found, its own bundled modules shadow
+anything added later, and a package built against a different interpreter fails in ways
+that only show on a user's machine. PyInstaller's maintainers advise against it for exactly
+these reasons. A standalone CPython is a normal interpreter, so none of that applies.
 
 ## What goes into the binary
 
@@ -87,11 +95,13 @@ feature; an OpenAI-compatible server such as Ollama needs nothing.
 Until the component manager is part of the app, installing is a command line:
 
 ```bash
-./Chronicler-modular components install transcription normalization recording server
-./Chronicler-modular components where
+./Chronicler components install transcription normalization recording server
+./Chronicler components where
 ```
 
-`server` holds FastAPI, Uvicorn and python-multipart, which `Chronicler-modular server`
+On Windows the same commands go to `Chronicler-cli.exe`.
+
+`server` holds FastAPI, Uvicorn and python-multipart, which server mode
 needs. Without it, server mode exits with the command to install it rather than a
 traceback.
 
@@ -117,7 +127,7 @@ runtime would be gone after the next update.
 With `PYAPP_IS_GUI` PyApp starts `pythonw.exe` and exits immediately. That is right for a
 double-clicked desktop app and wrong for anything whose output matters, so Windows gets
 both variants. They are built from the same runtime archive and share one unpacked
-installation.
+installation, so what `Chronicler-cli.exe` installs is there for the desktop too.
 
 PyApp's launcher is a console-subsystem executable even in its GUI mode, so a double-click
 still opened a console window next to the app (CI reads the PE header to report this).
@@ -127,6 +137,29 @@ the GUI variant - the source is built here anyway, so a one-line patch beats a f
 Linux needs only the console variant: there is no console window to hide, and the GUI mode
 would detach `chronicler server` from the terminal that started it.
 
+## The desktop has no console
+
+`pythonw.exe` has no `sys.stdin`, `sys.stdout` or `sys.stderr`, and a Linux binary started
+from a file manager has no terminal either, so a setup that asks through `input()` cannot
+serve a desktop launch. Desktop mode uses `desktop/views/wizard.py` instead, which asks its
+questions inside the window that is already open. `__main__.main()` never calls
+`configure_server` for the desktop; `desktop.main.start()` decides, with the same
+`Settings.validate_for_mode` gate the other modes use.
+
+That wizard covers only the two modes a desktop window can run in, full stack and thin
+client. The server is configured with flags or environment variables (`configure_server` in
+`core/wizard.py`).
+
+## The Flet client
+
+`flet` on its own cannot open a window: `flet-desktop` is an **extra**, `flet[desktop]` in
+`pyproject.toml`, not a dependency. Without it `flet.run()` tries to pip install it, which
+quietly works in a virtualenv and hides the gap on a developer's machine.
+
+`flet-desktop` then downloads the client into `~/.flet` on the first run.
+`use_bundled_flet_client()` in `desktop/main.py` prevents that by setting `FLET_VIEW_PATH`
+to the client this build ships. It never overrides an `FLET_VIEW_PATH` that is already set.
+
 ## Known rough edges
 
 * **The first launch on Windows unpacks for a while.** Measured for the same ~8,000 files: about
@@ -134,8 +167,7 @@ would detach `chronicler server` from the terminal that started it.
   on a desktop with it on. Later launches take under a second. The GUI launcher shows
   nothing while it unpacks, so an impatient second double-click is likely. Fewer files (the
   standard library as a zip) or a first-run notice would help.
-* **Windows asks before running an unsigned executable**, exactly as it does for the
-  PyInstaller build.
+* **Windows asks before running an unsigned executable.**
 * **The first Whisper model download can stall on Windows**, leaving an incomplete cached
   snapshot that fails the transcription; restarting the app and transcribing again works.
   Not yet reproduced or explained.
@@ -163,6 +195,50 @@ and transcribes a pinned 16-second sample with the tiny Whisper model. It then s
 `server` on a free port, with a throwaway config and workspace, and waits for
 `/system/ping` to answer. The release workflow runs the same script before attaching
 anything.
+
+## Releasing
+
+The version is written in exactly one place, `chronicler/__init__.py`. Hatchling reads it
+from there via `[tool.hatch.version]`, so the wheel filename, the package metadata and
+`chronicler.__version__` — which the thin-client handshake compares across the wire — all
+follow that single line.
+
+1. Edit `__version__` in `chronicler/__init__.py` to the number you are about to tag. The
+   handshake needs an exact match, so a source checkout with a stale value would refuse a
+   server built from the tag.
+2. Commit, tag, push the tag.
+3. Publish the GitHub release for that tag. That fires `release-workflow.yml`, which
+   builds the executables and attaches them to the release.
+
+**Nothing is built until the checks pass.** The workflow's `checks` job calls the CI
+workflow (`continuous-integration-workflow.yml`, through `workflow_call`) on the tagged
+commit, so a release runs every CI gate: Ruff, Ruff format and mypy, the tests on Ubuntu
+and Windows, the extras jobs and the runtime lock check. The build waits for it. CI
+itself only runs on `master` and pull requests, and a tag can point anywhere, so this is
+the one place a tagged commit is certain to be tested.
+
+Every job checks out the tag, also on a manual run (`workflow_dispatch`): the `tag` input
+names both the release and the commit that is checked and built, whichever branch the run
+was started from. Only the workflow files themselves come from that branch.
+
+**The tag and the source must agree.** The workflow's `version` job checks out the tag,
+strips a leading `v` if there is one (`v1.0.9` and `1.0.9` both mean `1.0.9`), and fails if
+`__version__` is a different number. The build waits for it. If it fails, the release
+exists but has no binaries: delete the release and its tag, set `__version__`, commit, and
+tag again.
+
+A tag that is not three dot-separated numbers after the `v` fails the job on purpose —
+`tests/chronicler/test_basic.py` asserts `__version__` matches `\d+\.\d+\.\d+`, and the
+handshake's version comparison assumes the same shape. Prereleases like `v2.0.0-rc1`
+would need both of those loosened first.
+
+`tests/chronicler/test_basic.py` fails if a second version literal is ever added back to
+`pyproject.toml`, which is how this stayed in four files before.
+
+Everything that reports a version — the handshake, `ServerInfo`, the sidebar — imports
+`chronicler.__version__` rather than asking `importlib.metadata`. Metadata would be wrong
+where it matters: an editable install bakes the number in at install time
+and goes stale the moment you bump it.
 
 ## Testing
 
