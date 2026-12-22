@@ -238,7 +238,9 @@ does nothing.
 
 Esc, Alt+↓ and Alt+↑ go through `page.on_keyboard_event`. The editor installs its handler when edit mode
 loads, passes on any key it does not use to the handler that was there before, and puts
-that one back when editing finishes.
+that one back when editing finishes. Both times it updates the whole page: the client sends no
+keys until it knows the page has a handler, and updating only the editor does not say so
+(ticket 099).
 
 A name saved from a picker is added to the editor's list, so the next picker offers it
 without a reload, in the spelling the chronicle keeps (ticket 083).

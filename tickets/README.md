@@ -341,6 +341,12 @@ Internal only, apart from 096. These move code that wave 12 fixes, so they come 
 
 - [ ] [098-S20 Split the transcript editor](098-S20_split_transcript_editor.md) · low · M
 
+### After wave 13
+
+Found while checking 098 in a real client.
+
+- [x] [099-M17 Esc and Alt+arrows do nothing in the transcript editor](099-M17_editor_keys_not_sent.md) · medium · XS
+
 ### Wave 14: waiting on a decision
 
 Start only once one release of the runtime build has been used.
