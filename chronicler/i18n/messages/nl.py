@@ -77,6 +77,16 @@ MESSAGES = {
         },
         "extras": {
             "title": "Optionele onderdelen",
+            "checking": "Controleren...",
+            "waiting": "Wacht...",
+            "installing": "Installeren...",
+            "installed": "Geïnstalleerd",
+            "by_hand": (
+                "Chronicler kan in deze Python-omgeving geen pakketten installeren. In een "
+                "terminal:"
+            ),
+            "confirm_title": "{name} installeren?",
+            "confirm": "Dit downloadt {size}. Je kunt ondertussen doorwerken.",
             "auto_install": "Installeren zonder te vragen",
             "auto_install_description": (
                 "Download en installeer een optioneel onderdeel zodra een functie "
@@ -413,6 +423,20 @@ MESSAGES = {
         "installing": "{name} wordt geïnstalleerd ({size})...",
         "installed": "{name} is klaar voor gebruik",
         "failed": "Kan {name} niet installeren: {error}",
+        "install_failed": (
+            "{name} kon niet worden geïnstalleerd. De reden staat in Instellingen, "
+            "onder Optionele onderdelen."
+        ),
+        "system_library": (
+            "Opnemen heeft ook PortAudio nodig, en dat kan Chronicler niet installeren. "
+            "In een terminal:"
+        ),
+        "names": {
+            "transcription": "Transcriptie",
+            "normalization": "Normalisatie",
+            "recording": "Opnemen",
+            "server": "Server",
+        },
         "purposes": {
             "transcription": "Audio transcriberen met Whisper",
             "normalization": "Het volume van een audiobron normaliseren",

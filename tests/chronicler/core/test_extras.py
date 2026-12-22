@@ -328,3 +328,75 @@ class TestUsability:
         monkeypatch.setattr(extras, "can_install", lambda: False)
 
         assert extras.is_usable("recording") is False
+
+
+class TestInstallingInARelease:
+    """Ticket 103: the settings page installs through one function in both kinds of install."""
+
+    @pytest.fixture
+    def runtime(self, tmp_path, monkeypatch):
+        locks = tmp_path / extras.COMPONENT_LOCKS
+        locks.mkdir(parents=True)
+        (locks / "component-recording.lock").write_text("sounddevice==0.5.6\n")
+        monkeypatch.setattr(extras.sys, "prefix", str(tmp_path))
+        monkeypatch.setattr(extras.subprocess, "run", MagicMock(side_effect=AssertionError))
+
+    def _install(self, monkeypatch, result, error=None):
+        installed = MagicMock(return_value=result)
+        monkeypatch.setattr(components, "install", installed)
+        monkeypatch.setattr(extras, "import_error", lambda name: error)
+        return extras.install("recording"), installed
+
+    def test_it_installs_the_component(self, runtime, monkeypatch):
+        result, installed = self._install(monkeypatch, extras.InstallResult(True, "done"))
+
+        assert result.ok
+        installed.assert_called_once_with(["recording"])
+
+    def test_a_failure_is_passed_on(self, runtime, monkeypatch):
+        failure = extras.InstallResult(False, "No space left on device")
+
+        assert self._install(monkeypatch, failure)[0] == failure
+
+    def test_a_missing_system_library_is_named(self, runtime, monkeypatch):
+        result, _ = self._install(
+            monkeypatch, extras.InstallResult(True, "done"), OSError("PortAudio library not found")
+        )
+
+        assert not result.ok
+        assert "libportaudio2" in result.output
+
+    def test_one_that_still_does_not_import_says_why(self, runtime, monkeypatch):
+        """Not "install it from a terminal": that is what just happened."""
+        result, _ = self._install(
+            monkeypatch, extras.InstallResult(True, "done"), ImportError("bad ELF header")
+        )
+
+        assert not result.ok
+        assert "bad ELF header" in result.output
+
+    def test_only_what_the_release_has_a_lock_for_can_be_installed(self, runtime):
+        assert extras.is_installable("recording") is True
+        assert extras.is_installable("llm") is False
+
+    def test_in_a_checkout_it_depends_on_the_environment(self, monkeypatch):
+        monkeypatch.setattr(extras, "can_install", lambda: False)
+
+        assert extras.is_installable("recording") is False
+
+
+class TestSystemLibrary:
+    @pytest.mark.parametrize(
+        ("platform", "found", "lacks"),
+        [("linux", None, True), ("linux", "libportaudio.so.2", False), ("win32", None, False)],
+    )
+    def test_only_linux_needs_portaudio_from_the_system(self, monkeypatch, platform, found, lacks):
+        monkeypatch.setattr(extras.sys, "platform", platform)
+        monkeypatch.setattr(extras.ctypes.util, "find_library", lambda name: found)
+
+        assert extras.lacks_system_library("recording") is lacks
+
+    def test_a_component_without_one_lacks_nothing(self, monkeypatch):
+        monkeypatch.setattr(extras.ctypes.util, "find_library", lambda name: None)
+
+        assert extras.lacks_system_library("server") is False

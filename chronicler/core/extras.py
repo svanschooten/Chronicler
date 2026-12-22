@@ -1,8 +1,10 @@
 """The optional extras, what each one needs, and installing one on demand."""
 
+import ctypes.util
 import importlib
 import logging
 import os
+import shlex
 import subprocess
 import sys
 import sysconfig
@@ -30,6 +32,7 @@ class Extra:
     requirements: tuple[str, ...]
     download_mb: int
     system_packages: tuple[str, ...] = ()
+    system_library: str = ""
     has_note: bool = False
     apt_hint: str = field(default="", repr=False)
 
@@ -80,6 +83,7 @@ EXTRAS: dict[str, Extra] = {
         requirements=("sounddevice>=0.4,<1",),
         download_mb=1,
         system_packages=("libportaudio2",),
+        system_library="portaudio",
         has_note=True,
         apt_hint="sudo apt install libportaudio2",
     ),
@@ -216,6 +220,25 @@ def can_install() -> bool:
     return purelib is not None and os.access(purelib, os.W_OK)
 
 
+def is_installable(name: str) -> bool:
+    """Whether `install(name)` can work here: as a component in a release, else with pip."""
+    return is_component(name) if is_embedded_runtime() else can_install()
+
+
+def lacks_system_library(name: str) -> bool:
+    """
+    Whether `name` needs a library of the operating system that is not there. Only on Linux:
+    the Windows and macOS packages bring it along. It works before `name` is installed too,
+    and starts a process to look, so call it off the event loop.
+    """
+    library = get_extra(name).system_library
+    return (
+        sys.platform.startswith("linux")
+        and bool(library)
+        and ctypes.util.find_library(library) is None
+    )
+
+
 def is_usable(name: str) -> bool:
     """
     Whether the feature behind `name` can run - now, or after an install the user can
@@ -236,9 +259,32 @@ def install_command(name: str) -> list[str]:
     return [sys.executable, "-m", "pip", "install", *get_extra(name).requirements]
 
 
+def install_command_text(name: str) -> str:
+    """The same command, to type in a terminal."""
+    command = install_command(name)
+    return subprocess.list2cmdline(command) if sys.platform == "win32" else shlex.join(command)
+
+
+def _install_component(name: str) -> InstallResult:
+    # Here, because that module needs this one.
+    from chronicler.core import components
+
+    result = components.install([name])
+    if not result.ok:
+        return result
+    error = import_error(name)
+    if error is None:
+        return result
+    if isinstance(error, ImportError):
+        return InstallResult(ok=False, output=str(error))
+    return InstallResult(ok=False, output=unavailable_message(name))
+
+
 def install(name: str) -> InstallResult:
     """Installs one extra, reporting rather than raising when it does not work."""
     extra = get_extra(name)
+    if is_component(name):
+        return _install_component(name)
     command = install_command(name)
     logger.info(f"Installing the {extra.name} extra: {' '.join(command)}")
 

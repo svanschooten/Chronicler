@@ -363,7 +363,7 @@ Found while checking 098 in a real client.
 
 - [x] [102-S21 Move the component sets into the app](102-S21_component_sets_in_the_app.md) · low · M
 
-- [ ] [103-F8 Install components in Settings](103-F8_install_components_in_settings.md) · medium · M · after 102
+- [x] [103-F8 Install components in Settings](103-F8_install_components_in_settings.md) · medium · M · after 102
 
 - [ ] [104-F9 Greyed-out buttons refer to Settings, or install at once](104-F9_buttons_for_missing_components.md) · medium · S · after 103
 

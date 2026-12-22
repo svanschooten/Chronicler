@@ -198,6 +198,7 @@ class TranscriptView(ft.Column):
         self.speakers_text = ft.Text(color=self.colors.muted)
         self.tags = TagsPanel(chronicle, chronicle_service, self.colors, self.show_snackbar)
         self._show_chronicle()
+        self.record_button = self._record_button()
         self.detail_panel = self._detail_panel()
 
         self.controls = [self._header(), self.actions, self._body()]
@@ -212,14 +213,14 @@ class TranscriptView(ft.Column):
         from here, so its tooltip says what to install instead of opening a dialog that ends in an
         error. See docs/optional-extras.md.
         """
+        button = ft.TextButton(t("sources.record"), icon=ft.Icons.MIC, on_click=self.record_clicked)
+        self._show_recording(button)
+        return button
+
+    def _show_recording(self, button: ft.TextButton) -> None:
         usable = extras.is_usable("recording")
-        return ft.TextButton(
-            t("sources.record"),
-            icon=ft.Icons.MIC,
-            on_click=self.record_clicked,
-            disabled=not usable,
-            tooltip=None if usable else extras.unavailable_message("recording"),
-        )
+        button.disabled = not usable
+        button.tooltip = None if usable else extras.unavailable_message("recording")
 
     def _show_chronicle(self) -> None:
         """Writes the chronicle's own fields into the header and the detail panel."""
@@ -381,7 +382,7 @@ class TranscriptView(ft.Column):
                     t_bold(t("transcript.tags"), self.colors.text),
                     self.tags,
                     ft.Divider(color=self.colors.border),
-                    ft.Row(controls=[self._record_button()]),
+                    ft.Row(controls=[self.record_button]),
                     self.sources,
                     ft.Divider(color=self.colors.border),
                     self.summaries,
@@ -430,6 +431,8 @@ class TranscriptView(ft.Column):
         if not await self._refresh_chronicle():
             await self.on_back()
             return
+        self._show_recording(self.record_button)
+        repaint(self.record_button)
         await self.sources.load()
         await self.summaries.load()
         if not self.editing:

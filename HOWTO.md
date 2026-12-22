@@ -17,6 +17,7 @@ The packaged desktop build is windowless and has no console to read from, which 
 2. Choose the folder where you want to store your workspace (default: `~/Documents/Chronicler`). **Browse** opens a native folder picker.
 3. Accept the generated API key, replace it with your own, or **Skip** it if nothing else needs to reach this machine.
 4. Chronicler opens straight into the app.
+5. To transcribe, normalize or record audio, open **Settings** and click **Install** under **Optional components**. A new component works right away, without a restart. On Linux, recording also needs PortAudio from the system; Settings shows the command when it is missing.
 
 ### Running as a Server
 

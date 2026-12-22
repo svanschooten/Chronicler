@@ -76,6 +76,15 @@ MESSAGES = {
         },
         "extras": {
             "title": "Optional components",
+            "checking": "Checking...",
+            "waiting": "Waiting...",
+            "installing": "Installing...",
+            "installed": "Installed",
+            "by_hand": (
+                "Chronicler cannot install packages in this Python environment. In a terminal:"
+            ),
+            "confirm_title": "Install {name}?",
+            "confirm": "This downloads {size}. You can keep working in the meantime.",
             "auto_install": "Install without asking",
             "auto_install_description": (
                 "Download and install an optional component the moment a feature "
@@ -407,6 +416,18 @@ MESSAGES = {
         "installing": "Installing {name} ({size})...",
         "installed": "{name} is ready to use",
         "failed": "Could not install {name}: {error}",
+        "install_failed": (
+            "Could not install {name}. The reason is in Settings, under Optional components."
+        ),
+        "system_library": (
+            "Recording also needs PortAudio, which Chronicler cannot install. In a terminal:"
+        ),
+        "names": {
+            "transcription": "Transcription",
+            "normalization": "Normalization",
+            "recording": "Recording",
+            "server": "Server",
+        },
         "purposes": {
             "transcription": "Transcribing audio with Whisper",
             "normalization": "Normalizing the loudness of an audio source",

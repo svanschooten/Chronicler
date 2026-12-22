@@ -333,10 +333,12 @@ More detailed documentation is available in:
 
 The release workflow publishes a standalone build for Linux (`Chronicler`) and Windows
 (`Chronicler.exe`, and `Chronicler-cli.exe` for the terminal). Transcription,
-normalization, recording and the server are components, installed once from a terminal:
+normalization, recording and the server are components. Install the ones you want in the app,
+under **Settings > Optional components**. For a server, or without a window, there is a
+command:
 
 ```bash
-./Chronicler components install transcription normalization recording server
+./Chronicler components install transcription normalization server
 ```
 
 On Windows use `Chronicler-cli.exe` instead of `./Chronicler`. On Linux, recording also

@@ -6,9 +6,11 @@ import flet as ft
 from chronicler.core.config import Mode, Settings
 from chronicler.core.config_sections import WHISPER_MODEL_SIZES, language_choices
 from chronicler.core.models import ModelCheck
+from chronicler.desktop.component_installs import ComponentInstalls
 from chronicler.desktop.picking import attach_picker, detach_picker
 from chronicler.desktop.reveal import describe_desktop_integration_error
 from chronicler.desktop.theme import theme_colors
+from chronicler.desktop.views.settings.components import ComponentList
 from chronicler.desktop.views.settings.editor import SettingsEditor
 from chronicler.desktop.widgets import repaint
 from chronicler.i18n import available_locales, set_locale, t
@@ -23,12 +25,14 @@ class SettingsView(ft.Column):
         on_dark_mode_change: Callable[[bool], Awaitable[None]] | None = None,
         on_locale_change: Callable[[str], Awaitable[None]] | None = None,
         on_llm_change: Callable[[], Awaitable[ModelCheck]] | None = None,
+        components: ComponentInstalls | None = None,
     ):
         self.settings = settings
         self.editor = SettingsEditor(settings)
         self.on_dark_mode_change = on_dark_mode_change
         self.on_locale_change = on_locale_change
         self.on_llm_change = on_llm_change
+        self.components = components
         self.colors = theme_colors(settings.dark_mode)
         self.file_picker: ft.FilePicker | None = None
         self.llm_status = ft.Text("", size=12, color=self.colors.muted)
@@ -285,8 +289,14 @@ class SettingsView(ft.Column):
         ]
 
     def _extras(self) -> list[ft.Control]:
+        listed: list[ft.Control] = []
+        if self.components is not None:
+            listed.append(
+                ComponentList(self.settings, self.components, self.colors, self.setting_card)
+            )
         return [
             self._heading("settings.extras.title"),
+            *listed,
             self.setting_card(
                 t("settings.extras.auto_install"),
                 t("settings.extras.auto_install_description"),

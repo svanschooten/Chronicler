@@ -10,6 +10,7 @@ from chronicler.core.services.services import Services
 from chronicler.core.task_events import TaskCompletedEvent, TaskEventBus
 from chronicler.core.worker_wiring import build_worker_manager
 from chronicler.core.workers import WorkerManager
+from chronicler.desktop.component_installs import ComponentInstalls, listed_components
 from chronicler.desktop.components.sidebar import Sidebar
 from chronicler.desktop.runtime import DesktopRuntime
 from chronicler.desktop.state import AppState, ViewType
@@ -44,6 +45,9 @@ class DesktopApp:
         self.model_error: str | None = None
         self._view_services: Services | None = None
         self.current_view: ft.Control | None = None
+        self.components = ComponentInstalls(
+            listed_components(runtime.settings), self._on_component_installed, self._notify
+        )
         logger.debug("DesktopApp constructed")
 
     async def main(self, page: ft.Page):
@@ -229,6 +233,20 @@ class DesktopApp:
         """
         return await self.refresh_models()
 
+    async def _on_component_installed(self) -> None:
+        """
+        Lets the buttons that need the component work without a restart: what the service
+        layer can do is read once, and the view on screen was built from it.
+        """
+        await self.refresh_models()
+        refresh = getattr(self.current_view, "refresh", None)
+        if refresh is not None:
+            await refresh()
+
+    def _notify(self, message: str) -> None:
+        if self.page is not None:
+            self.page.show_dialog(ft.SnackBar(ft.Text(message)))
+
     async def on_locale_change(self, _locale: str):
         if self.sidebar is not None:
             self.sidebar.relabel()
@@ -288,6 +306,7 @@ class DesktopApp:
                 self.on_dark_mode_change,
                 self.on_locale_change,
                 self.on_llm_change,
+                self.components,
             )
 
         selected = self.state.selected_chronicle

@@ -327,6 +327,23 @@ class TestRecordButton:
         assert "libportaudio2" in button.tooltip
         assert "components install" not in button.tooltip
 
+    @pytest.mark.asyncio
+    async def test_it_follows_an_install_while_the_view_is_open(self, make_view):
+        """Ticket 103: the app refreshes the view once a component is installed."""
+        with (
+            patch("chronicler.core.extras.is_usable", return_value=False),
+            patch("chronicler.core.extras.import_error", return_value=ImportError("nope")),
+        ):
+            view = make_view()
+        TestRefresh._stub_panels(view)
+        assert view.record_button.disabled is True
+
+        with patch("chronicler.core.extras.is_usable", return_value=True):
+            await view.refresh()
+
+        assert view.record_button.disabled is False
+        assert view.record_button.tooltip is None
+
 
 class TestFocusedReader:
     """

@@ -92,8 +92,9 @@ feature; an OpenAI-compatible server such as Ollama needs nothing.
 
 ## Components
 
-`chronicler/core/components.py` installs and activates components. For now the only way to
-reach it is a command line, a thin layer in `scripts/runtime/launcher.py`:
+`chronicler/core/components.py` installs and activates components. The settings page
+uses it ([optional-extras.md](optional-extras.md#the-settings-page)), and so does the command
+line, a thin layer in `scripts/runtime/launcher.py`:
 
 ```bash
 ./Chronicler components install transcription normalization recording server

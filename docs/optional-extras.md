@@ -1,6 +1,7 @@
 # Optional extras
 
-`chronicler/core/extras.py`, `chronicler/desktop/extras_prompt.py`
+`chronicler/core/extras.py`, `chronicler/desktop/component_installs.py`,
+`chronicler/desktop/extras_prompt.py`
 
 Five features need dependencies that not every install wants. Each is a
 `[project.optional-dependencies]` group in `pyproject.toml` and an entry in `EXTRAS`:
@@ -51,7 +52,7 @@ package is there and its library is not — a different problem with a different
 ## A release downloads them; a checkout installs them
 
 A release holds none of the extras. Transcription, normalisation, recording and the server
-are components there: installed from a terminal, from the hash-pinned locks the release
+are components there: installed from the settings page or a terminal, from the hash-pinned locks the release
 ships. See [runtime-build.md](runtime-build.md#components). There `is_available()` also needs
 the component to be one the user installed, because transcription brings the packages of
 normalization. In a checkout only the imports count.
@@ -98,6 +99,23 @@ Recording asks locally on purpose — the microphone is on the machine running t
 every deployment mode. Transcription and normalisation run in the worker, which is the
 server in thin-client mode, so those ask the server. Unknown capabilities mean "assume it
 works": a handshake that has not landed yet should not grey out half the interface.
+
+## The settings page
+
+Settings lists each component under *Optional components* with its size and state, and an
+**Install** button for what is missing. It asks first, unless `extras.auto_install` is on.
+
+`ComponentInstalls` does the work, and `DesktopApp` holds it rather than the page: an install
+goes on when the page is left, and the page shows it again on return. One runs at a time and
+the others wait. Afterwards the app asks the service layer again what it can do, so the
+buttons change without a restart. A failure keeps its reason on the row.
+
+- Both kinds of install go through `extras.install()`: a component in a release, pip in a
+  checkout. Where `is_installable()` is False the row shows the pip command instead.
+- A thin client lists only recording. The rest runs on the server.
+- `llm` is not listed: it has no wheels to install.
+- `lacks_system_library()` looks for PortAudio on Linux, and the recording row shows the
+  command when it is missing. It works before `sounddevice` is installed too.
 
 ## Installing on demand
 
