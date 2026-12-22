@@ -11,8 +11,9 @@ require_extra("normalization")
 from chronicler.core.processing.normalizer import (  # noqa: E402
     NORMALIZED_SUFFIX,
     NormalizationError,
+    _Level,
+    _open_source,
     build_filter_description,
-    measure_dbfs,
     normalize_audio,
     normalized_path_for,
 )
@@ -35,6 +36,16 @@ def write_tone(path, seconds=1.0, amplitude=0.05, rate=16000, sample_width=2):
         handle.setframerate(rate)
         handle.writeframes(bytes(frames))
     return path
+
+
+def measure_dbfs(path) -> float | None:
+    """The level of a whole file, measured the way `normalize_audio` measures its own."""
+    level = _Level()
+    container, stream = _open_source(path)
+    with container:
+        for frame in container.decode(stream):
+            level.add(frame)
+    return level.dbfs()
 
 
 class TestMeasureEverySampleFormat:

@@ -222,7 +222,3 @@ class ModelCheck(BaseModel):
 
     models: list[str] = Field(default_factory=list)
     error: str | None = None
-
-    @property
-    def reachable(self) -> bool:
-        return self.error is None

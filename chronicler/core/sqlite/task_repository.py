@@ -18,8 +18,8 @@ RETRY_DELAYS = (30.0, 300.0)
 
 
 class SQLiteTaskRepository:
-    # A class attribute, not a constructor argument: the container builds this class from
-    # its constructor's type hints.
+    # On the class, because the worker makes a repository per operation: a test shortens the
+    # delays for all of them at once.
     retry_delays: tuple[float, ...] = RETRY_DELAYS
 
     def __init__(self, session: AsyncSession):
@@ -44,15 +44,6 @@ class SQLiteTaskRepository:
         )
         await self.session.commit()
         return result.rowcount
-
-    async def get_pending(self) -> list[Task]:
-        result = await self.session.execute(
-            select(DBTask)
-            .where(DBTask.status == TaskStatus.PENDING)
-            .order_by(DBTask.priority.desc(), DBTask.created_at.asc())
-        )
-        db_tasks = result.scalars().all()
-        return [Task.model_validate(t) for t in db_tasks]
 
     async def get_by_id(self, task_id: UUID) -> Task | None:
         result = await self.session.execute(select(DBTask).where(DBTask.id == str(task_id)))

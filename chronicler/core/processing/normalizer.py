@@ -156,21 +156,6 @@ class _Level:
         return round(20 * math.log10(math.sqrt(mean_square)), 2)
 
 
-def measure_dbfs(source: Path) -> float | None:
-    """The level of a whole file, in dBFS. See `_Level`; None if it cannot be read."""
-    level = _Level()
-    container, stream = _open_source(source)
-    try:
-        for frame in container.decode(stream):
-            level.add(frame)
-    except Exception:
-        logger.debug("Could not measure %s", source.name, exc_info=True)
-        return None
-    finally:
-        container.close()
-    return level.dbfs()
-
-
 def normalize_audio(
     source: Path,
     settings: NormalizationSettings | None = None,
