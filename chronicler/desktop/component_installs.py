@@ -164,8 +164,10 @@ class ComponentInstalls:
             found = await asyncio.to_thread(_probe, name)
 
         label = t(f"extras.names.{name}")
-        if found.state is State.MISSING:
-            self._set(name, Status(State.MISSING, result.output, found.lacks_library))
+        # A removed component still works until the restart, also when bringing it back failed.
+        failed = found.state is State.REMOVED and not result.ok
+        if failed or found.state is State.MISSING:
+            self._set(name, Status(found.state, result.output, found.lacks_library))
             self._notify_failure("extras.install_failed", label, result.output)
             return
         self._set(name, found)

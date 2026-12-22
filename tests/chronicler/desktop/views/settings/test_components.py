@@ -329,7 +329,7 @@ class TestRemoving:
 
     @pytest.mark.asyncio
     async def test_until_the_restart_it_can_be_undone_without_asking(self, build, monkeypatch):
-        """Nothing is downloaded: the old set is still there."""
+        """Mostly nothing is downloaded: the old set is still there."""
         listed, installs = build({"server": Status(State.REMOVED)})
         assert [button.content for button in _remove_buttons(listed)] == ["Undo"]
 

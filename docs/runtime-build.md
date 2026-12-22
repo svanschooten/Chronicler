@@ -130,7 +130,9 @@ packages again, when pip's own cache no longer has them.
 
 A process that runs keeps the set it started with, since loaded code cannot be unloaded. There
 `components.available()` still has the removed component, and it works until the restart.
-Installing it again before then downloads nothing.
+Installing it again before then uses the old set and downloads nothing, unless there is no set
+of exactly these components: after removing two and bringing back one, or after an update with
+newer locks.
 
 Transcription and normalization are removed separately. Removing normalization next to
 transcription frees no space, because transcription needs the same packages.

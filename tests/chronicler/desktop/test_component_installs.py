@@ -359,6 +359,23 @@ class TestRemoving:
         assert installs.status("server").state is State.INSTALLED
 
     @pytest.mark.asyncio
+    async def test_bringing_it_back_that_fails_says_why(self, installed):
+        """It still works until the restart, so it does not look like a failed install."""
+        installed.results["server"] = InstallResult(ok=False, output="one\nNo network")
+        on_installed = AsyncMock()
+        installs = _installs("server", on_installed=on_installed)
+        await installs.remove("server")
+
+        await installs.start("server")
+
+        assert installs.status("server").state is State.REMOVED
+        assert installs.status("server").error == "one\nNo network"
+        assert "Could not install Server: No network" in _told(installs)[-1]
+        on_installed.assert_not_awaited()
+        await installs.check()
+        assert installs.status("server").error == "one\nNo network"
+
+    @pytest.mark.asyncio
     async def test_a_failure_says_why_and_it_stays_installed(self, installed):
         installed.remove_result = InstallResult(ok=False, output="No space left on device")
         installs = _installs("server")
