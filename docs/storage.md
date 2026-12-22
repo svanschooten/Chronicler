@@ -1,6 +1,8 @@
 # Storage
 
-`chronicler/core/database_manager.py`, `chronicler/core/database.py`,
+`chronicler/core/database_manager.py` (engines, sessions, transactions and paths),
+`chronicler/core/schema.py` (migrations, and refusing a file this version cannot open),
+`chronicler/core/snapshots.py`, `chronicler/core/database.py`,
 `chronicler/core/project_database.py`, `chronicler/core/sqlite/`
 
 Two database schemas, two Alembic migration chains.
@@ -64,7 +66,7 @@ workspace on one machine at a time.
 
 ## Alembic without an `alembic.ini`
 
-`_run_alembic_upgrade` runs one chain against an already-open sync connection, handed
+`run_alembic_upgrade` in `schema.py` runs one chain against an already-open sync connection, handed
 to `env.py` through `config.attributes["connection"]`.
 
 There is no static `alembic.ini` because the project chain runs against a different
@@ -99,8 +101,11 @@ chronicle id, never a path:
   [Restoring a previous version](#restoring-a-previous-version)). An `asyncio.Lock` cannot be taken twice, so
   never open a second transaction on the same chronicle inside one.
 - `get_project_session(id)` is for reads. The caller closes it with `async with`.
-- `snapshot_project(id, destination)` copies it, for Clean and the zip export.
-- All three take `must_exist`, which turns an unknown chronicle into `LookupError` and a
+- `SnapshotStore(db_manager).snapshot_project(id, destination)`, in `snapshots.py`, copies it,
+  for snapshots and the zip export.
+- `replacing_project(id)` is for a restore: nothing writes to the database or opens it while
+  the block replaces its file.
+- `transaction`, `get_project_session` and `snapshot_project` take `must_exist`, which turns an unknown chronicle into `LookupError` and a
   linked file that has moved into `FileNotFoundError`, instead of silently creating a new
   empty database. `transaction` and `snapshot_project` check by default, and
   `get_project_session` when asked. Handlers without an archive connection to check
@@ -227,7 +232,7 @@ opens it (`DatabaseManager.would_upgrade_linked`, see
 ## Restoring a previous version
 
 Three things replace text that cannot be regenerated, and each first writes a snapshot with
-`DatabaseManager.snapshot_before(id, kind)`, to `snapshots/before-<kind>-<id>-<time>.db`
+`SnapshotStore.snapshot_before(id, kind)`, to `snapshots/before-<kind>-<id>-<time>.db`
 beside the chronicle's `project.db`:
 
 | Kind | When |
@@ -242,7 +247,8 @@ is taken outside any transaction, since `VACUUM INTO` cannot run inside one, and
 snapshot fails the task so nothing is rewritten without a way back.
 
 `ChronicleService.list_snapshots` and `restore_snapshot` (both exposed over RPC) back the
-*Restore previous version* action, which offers the newest five. `DatabaseManager.restore_project`:
+*Restore previous version* action, which offers the newest five. `SnapshotStore.restore_project`,
+which does steps 2 to 5 inside `DatabaseManager.replacing_project`:
 
 1. accepts only a file name matching this chronicle's own `before-<kind>-<id>-<stamp>.db` in
    its snapshots folder, so no path and no other chronicle's copy gets through, and refuses
@@ -440,7 +446,7 @@ the Chronicler version and the export time.
 
 ### Why `VACUUM INTO` rather than copying the file
 
-`DatabaseManager.snapshot_project` asks SQLite to build the copy. The project engine is
+`SnapshotStore.snapshot_project` asks SQLite to build the copy. The project engine is
 cached and may have a connection open, so copying the file could catch a write half-made
 — and a torn database is a bundle that looks fine until someone opens it. `VACUUM INTO`
 writes a consistent copy from committed pages instead, without disturbing the live

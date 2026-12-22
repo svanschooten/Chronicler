@@ -18,7 +18,7 @@ example transcript, 1,686 turns became 1,242. So:
 * `ChronicleOperations.clean`, behind both the archive card and the chronicle view, asks
   for confirmation before queueing the task.
 * `handle_clean` first writes `snapshots/before-clean-<id>-<time>.db` beside the chronicle's
-  `project.db`, through `DatabaseManager.snapshot_project`. A linked chronicle keeps its
+  `project.db`, through `SnapshotStore.snapshot_before`. A linked chronicle keeps its
   snapshots beside its external `project.db`. The snapshot is taken before the
   transaction opens, because `VACUUM INTO` cannot run inside one. If it fails, the task
   fails and nothing is rewritten.

@@ -432,7 +432,7 @@ def _project_db(path):
     from alembic.config import Config
     from sqlalchemy import create_engine
 
-    from chronicler.core.database_manager import _MIGRATIONS_ROOT
+    from chronicler.core.schema import _MIGRATIONS_ROOT
 
     path.parent.mkdir(parents=True, exist_ok=True)
     engine = create_engine(f"sqlite:///{path}")

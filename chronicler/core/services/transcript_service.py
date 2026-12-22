@@ -5,7 +5,7 @@ from uuid import UUID
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from chronicler.core.database_manager import DatabaseManager, NewerSchemaError
+from chronicler.core.database_manager import DatabaseManager
 from chronicler.core.models import (
     Chronicle,
     TranscriptLine,
@@ -13,6 +13,7 @@ from chronicler.core.models import (
 )
 from chronicler.core.reconcile import reconcile, update_speaker_count
 from chronicler.core.rpc import service
+from chronicler.core.schema import NewerSchemaError
 from chronicler.core.services.speakers import remember_speaker
 from chronicler.core.sqlite import (
     SQLiteChronicleRepository,

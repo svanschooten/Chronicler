@@ -6,8 +6,9 @@ from unittest.mock import patch
 
 import pytest
 
-from chronicler.core.database_manager import DatabaseManager, LinkRefusedError
+from chronicler.core.database_manager import DatabaseManager
 from chronicler.core.models import TranscriptLine
+from chronicler.core.schema import LinkRefusedError
 from chronicler.core.services.chronicle_service import ChronicleService
 from chronicler.core.sqlite import (
     SQLiteChronicleRepository,

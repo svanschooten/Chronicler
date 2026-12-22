@@ -13,6 +13,7 @@ from chronicler.core.database_manager import DatabaseManager
 from chronicler.core.file_staging import confine_to_directory
 from chronicler.core.models import RUN_KEY, Task, TranscriptLine
 from chronicler.core.reconcile import reconcile
+from chronicler.core.snapshots import SnapshotStore
 from chronicler.core.sqlite import SQLiteChronicleRepository, SQLiteTranscriptRepository
 
 logger = logging.getLogger(__name__)
@@ -91,7 +92,8 @@ class HandlerBase:
         import, transcribe) replaces its text. A failed snapshot fails the task, so nothing
         is rewritten without a copy to go back to. See docs/storage.md.
         """
-        return await self.db_manager.snapshot_before(chronicle_id, kind, must_exist=True)
+        store = SnapshotStore(self.db_manager)
+        return await store.snapshot_before(chronicle_id, kind, must_exist=True)
 
     @staticmethod
     async def attach_speakers(

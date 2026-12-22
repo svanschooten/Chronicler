@@ -10,8 +10,9 @@ import uvicorn
 from uvicorn.server import HANDLED_SIGNALS
 
 from chronicler.core.config import Settings, get_settings
-from chronicler.core.database_manager import DatabaseManager, NewerSchemaError
+from chronicler.core.database_manager import DatabaseManager
 from chronicler.core.rpc import RpcServer
+from chronicler.core.schema import NewerSchemaError
 from chronicler.core.services.services import local_services
 from chronicler.core.worker_wiring import build_worker_manager
 from chronicler.core.workers import WorkerManager

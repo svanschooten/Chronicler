@@ -245,7 +245,7 @@ async def test_link_chronicle_reports_what_the_service_found(make_coordinator, t
 
 @pytest.mark.asyncio
 async def test_a_refused_link_says_why_in_the_users_language(make_coordinator, tmp_path):
-    from chronicler.core.database_manager import LinkRefusedError
+    from chronicler.core.schema import LinkRefusedError
 
     chronicle_service = AsyncMock()
     chronicle_service.link_external_chronicle.side_effect = LinkRefusedError(

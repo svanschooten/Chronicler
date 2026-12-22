@@ -10,6 +10,7 @@ from sqlalchemy import text
 from chronicler.core.database_manager import DatabaseManager
 from chronicler.core.models import Chronicle, Task, TaskType, TranscriptLine
 from chronicler.core.processing.handlers import TranscribeHandler
+from chronicler.core.snapshots import SnapshotStore
 from chronicler.core.sqlite import (
     SQLiteAudioSourceRepository,
     SQLiteChronicleRepository,
@@ -619,13 +620,13 @@ async def test_re_transcribing_a_track_keeps_a_copy_to_restore_from(tmp_path):
     await register_chronicle(db_manager, chronicle_id)
     try:
         await _transcribe(handlers, db_manager, chronicle_id, "Alice", "part1.wav", "First pass")
-        assert await db_manager.list_snapshots(chronicle_id) == []
+        assert await SnapshotStore(db_manager).list_snapshots(chronicle_id) == []
 
         await _transcribe(handlers, db_manager, chronicle_id, "Alice", "part1.wav", "Second pass")
 
-        (snapshot,) = await db_manager.list_snapshots(chronicle_id)
+        (snapshot,) = await SnapshotStore(db_manager).list_snapshots(chronicle_id)
         assert snapshot.kind == "transcribe"
-        await db_manager.restore_project(chronicle_id, snapshot.name)
+        await SnapshotStore(db_manager).restore_project(chronicle_id, snapshot.name)
         assert await _texts(db_manager, chronicle_id) == {("Alice", "First pass")}
     finally:
         await db_manager.close_all()

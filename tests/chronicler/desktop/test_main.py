@@ -6,8 +6,8 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 from chronicler.core.config import Mode, Settings
-from chronicler.core.database_manager import NewerSchemaError
 from chronicler.core.handshake import HandshakeError
+from chronicler.core.schema import NewerSchemaError
 from chronicler.core.workspace_lock import (
     WorkspaceLockedError,
     WorkspaceLockUnavailableError,

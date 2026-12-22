@@ -10,9 +10,10 @@ from uuid import uuid4
 import pytest
 import pytest_asyncio
 
-from chronicler.core.database_manager import DatabaseManager, _swap_in
+from chronicler.core.database_manager import DatabaseManager
 from chronicler.core.models import Task, TaskType, TranscriptLine
 from chronicler.core.processing.handlers import CleanHandler, ImportHandler
+from chronicler.core.snapshots import SnapshotStore, _swap_in
 from chronicler.core.sqlite import SQLiteTranscriptRepository
 from tests.projects import register_chronicle
 
@@ -65,8 +66,8 @@ async def test_a_clean_can_be_undone(workspace):
     await handlers.handle_clean(Task(type=TaskType.CLEAN, chronicle_id=chronicle_id), _noop)
     cleaned = await _texts(db_manager, chronicle_id)
 
-    (snapshot,) = await db_manager.list_snapshots(chronicle_id)
-    await db_manager.restore_project(chronicle_id, snapshot.name)
+    (snapshot,) = await SnapshotStore(db_manager).list_snapshots(chronicle_id)
+    await SnapshotStore(db_manager).restore_project(chronicle_id, snapshot.name)
 
     assert snapshot.kind == "clean"
     assert await _texts(db_manager, chronicle_id) == ["Um", "We ride at dawn"]
@@ -77,11 +78,11 @@ async def test_a_clean_can_be_undone(workspace):
 async def test_an_overwriting_import_can_be_undone_but_the_first_import_needs_no_copy(workspace):
     db_manager, handlers, chronicle_id = workspace
     await _import(handlers, db_manager, chronicle_id, "Alice: First transcript\n")
-    assert await db_manager.list_snapshots(chronicle_id) == []
+    assert await SnapshotStore(db_manager).list_snapshots(chronicle_id) == []
 
     await _import(handlers, db_manager, chronicle_id, "Bob: Something else\n")
-    (snapshot,) = await db_manager.list_snapshots(chronicle_id)
-    await db_manager.restore_project(chronicle_id, snapshot.name)
+    (snapshot,) = await SnapshotStore(db_manager).list_snapshots(chronicle_id)
+    await SnapshotStore(db_manager).restore_project(chronicle_id, snapshot.name)
 
     assert snapshot.kind == "import"
     assert await _texts(db_manager, chronicle_id) == ["First transcript"]
@@ -94,7 +95,7 @@ async def test_appending_keeps_everything_so_it_makes_no_copy(workspace):
 
     await _import(handlers, db_manager, chronicle_id, "Alice: Two\n", append=True)
 
-    assert await db_manager.list_snapshots(chronicle_id) == []
+    assert await SnapshotStore(db_manager).list_snapshots(chronicle_id) == []
 
 
 @pytest.mark.asyncio
@@ -102,14 +103,18 @@ async def test_a_restore_can_itself_be_undone_and_repeated(workspace):
     db_manager, handlers, chronicle_id = workspace
     await _import(handlers, db_manager, chronicle_id, "Alice: Original\n")
     await _import(handlers, db_manager, chronicle_id, "Alice: Replacement\n")
-    (overwritten,) = await db_manager.list_snapshots(chronicle_id)
+    (overwritten,) = await SnapshotStore(db_manager).list_snapshots(chronicle_id)
 
-    await db_manager.restore_project(chronicle_id, overwritten.name)
-    restores = [s for s in await db_manager.list_snapshots(chronicle_id) if s.kind == "restore"]
-    await db_manager.restore_project(chronicle_id, restores[0].name)
+    await SnapshotStore(db_manager).restore_project(chronicle_id, overwritten.name)
+    restores = [
+        s
+        for s in await SnapshotStore(db_manager).list_snapshots(chronicle_id)
+        if s.kind == "restore"
+    ]
+    await SnapshotStore(db_manager).restore_project(chronicle_id, restores[0].name)
 
     assert await _texts(db_manager, chronicle_id) == ["Replacement"]
-    await db_manager.restore_project(chronicle_id, overwritten.name)
+    await SnapshotStore(db_manager).restore_project(chronicle_id, overwritten.name)
     assert await _texts(db_manager, chronicle_id) == ["Original"]
 
 
@@ -118,9 +123,9 @@ async def test_search_finds_the_restored_lines_not_the_replaced_ones(workspace):
     db_manager, handlers, chronicle_id = workspace
     await _import(handlers, db_manager, chronicle_id, "Alice: dragons everywhere\n")
     await _import(handlers, db_manager, chronicle_id, "Alice: only goblins here\n")
-    (snapshot,) = await db_manager.list_snapshots(chronicle_id)
+    (snapshot,) = await SnapshotStore(db_manager).list_snapshots(chronicle_id)
 
-    await db_manager.restore_project(chronicle_id, snapshot.name)
+    await SnapshotStore(db_manager).restore_project(chronicle_id, snapshot.name)
 
     assert await _found(db_manager, chronicle_id, "dragons") == ["dragons everywhere"]
     assert await _found(db_manager, chronicle_id, "goblins") == []
@@ -133,7 +138,7 @@ async def test_snapshots_are_listed_newest_first(workspace):
     for _ in range(2):
         await _import(handlers, db_manager, chronicle_id, "Alice: Again\n")
 
-    snapshots = await db_manager.list_snapshots(chronicle_id)
+    snapshots = await SnapshotStore(db_manager).list_snapshots(chronicle_id)
 
     assert [s.created_at for s in snapshots] == sorted(
         (s.created_at for s in snapshots), reverse=True
@@ -151,7 +156,7 @@ async def test_only_this_chronicles_snapshots_can_be_restored(workspace, name):
     await _import(handlers, db_manager, chronicle_id, "Alice: Kept\n")
 
     with pytest.raises(LookupError):
-        await db_manager.restore_project(chronicle_id, name)
+        await SnapshotStore(db_manager).restore_project(chronicle_id, name)
 
     assert await _texts(db_manager, chronicle_id) == ["Kept"]
 
@@ -171,11 +176,11 @@ async def test_another_chronicles_snapshot_in_a_shared_folder_is_refused(tmp_pat
         await _import(handlers, db_manager, second, "Bob: Other\n")
         await _import(handlers, db_manager, first, "Alice: One\n")
         await _import(handlers, db_manager, first, "Alice: Two\n")
-        (snapshot,) = await db_manager.list_snapshots(first)
-        assert await db_manager.list_snapshots(second) == []
+        (snapshot,) = await SnapshotStore(db_manager).list_snapshots(first)
+        assert await SnapshotStore(db_manager).list_snapshots(second) == []
 
         with pytest.raises(LookupError):
-            await db_manager.restore_project(second, snapshot.name)
+            await SnapshotStore(db_manager).restore_project(second, snapshot.name)
     finally:
         await db_manager.close_all()
 
@@ -186,13 +191,16 @@ async def test_panels_opening_during_a_restore_wait_and_then_see_the_restored_fi
     db_manager, handlers, chronicle_id = workspace
     await _import(handlers, db_manager, chronicle_id, "Alice: Original\n")
     await _import(handlers, db_manager, chronicle_id, "Alice: Replacement\n")
-    (snapshot,) = await db_manager.list_snapshots(chronicle_id)
+    (snapshot,) = await SnapshotStore(db_manager).list_snapshots(chronicle_id)
 
     async def read():
         return await _texts(db_manager, chronicle_id)
 
     results = await asyncio.gather(
-        db_manager.restore_project(chronicle_id, snapshot.name), read(), read(), read()
+        SnapshotStore(db_manager).restore_project(chronicle_id, snapshot.name),
+        read(),
+        read(),
+        read(),
     )
 
     assert await _texts(db_manager, chronicle_id) == ["Original"]
@@ -248,7 +256,7 @@ async def test_a_restore_waits_for_a_write_that_is_still_running(workspace):
     db_manager, handlers, chronicle_id = workspace
     await _import(handlers, db_manager, chronicle_id, "Alice: Original\n")
     await _import(handlers, db_manager, chronicle_id, "Alice: Replacement\n")
-    (snapshot,) = await db_manager.list_snapshots(chronicle_id)
+    (snapshot,) = await SnapshotStore(db_manager).list_snapshots(chronicle_id)
     written, may_commit = asyncio.Event(), asyncio.Event()
 
     async def write():
@@ -259,7 +267,9 @@ async def test_a_restore_waits_for_a_write_that_is_still_running(workspace):
 
     writing = asyncio.create_task(write())
     await written.wait()
-    restoring = asyncio.create_task(db_manager.restore_project(chronicle_id, snapshot.name))
+    restoring = asyncio.create_task(
+        SnapshotStore(db_manager).restore_project(chronicle_id, snapshot.name)
+    )
     done, _ = await asyncio.wait({restoring}, timeout=0.5)
     waited = not done
     may_commit.set()
@@ -268,8 +278,12 @@ async def test_a_restore_waits_for_a_write_that_is_still_running(workspace):
 
     assert waited, "the restore replaced the file under a running write"
     assert await _texts(db_manager, chronicle_id) == ["Original"]
-    [safety] = [s for s in await db_manager.list_snapshots(chronicle_id) if s.kind == "restore"]
-    await db_manager.restore_project(chronicle_id, safety.name)
+    [safety] = [
+        s
+        for s in await SnapshotStore(db_manager).list_snapshots(chronicle_id)
+        if s.kind == "restore"
+    ]
+    await SnapshotStore(db_manager).restore_project(chronicle_id, safety.name)
     assert await _texts(db_manager, chronicle_id) == ["Replacement", "Just typed"]
 
 
@@ -278,7 +292,7 @@ async def test_a_write_that_starts_during_a_restore_lands_in_the_restored_file(w
     db_manager, handlers, chronicle_id = workspace
     await _import(handlers, db_manager, chronicle_id, "Alice: Original\n")
     await _import(handlers, db_manager, chronicle_id, "Alice: Replacement\n")
-    (snapshot,) = await db_manager.list_snapshots(chronicle_id)
+    (snapshot,) = await SnapshotStore(db_manager).list_snapshots(chronicle_id)
     writes = []
 
     async def write():
@@ -293,8 +307,8 @@ async def test_a_write_that_starts_during_a_restore_lands_in_the_restored_file(w
         _swap_in(source, live)
 
     loop = asyncio.get_running_loop()
-    with patch("chronicler.core.database_manager._swap_in", side_effect=swap):
-        await db_manager.restore_project(chronicle_id, snapshot.name)
+    with patch("chronicler.core.snapshots._swap_in", side_effect=swap):
+        await SnapshotStore(db_manager).restore_project(chronicle_id, snapshot.name)
     await asyncio.wrap_future(writes[0])
 
     assert await _texts(db_manager, chronicle_id) == ["Original", "Just typed"]

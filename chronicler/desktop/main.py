@@ -6,8 +6,8 @@ from pathlib import Path
 import flet as ft
 
 from chronicler.core.config import get_settings
-from chronicler.core.database_manager import NewerSchemaError
 from chronicler.core.handshake import HandshakeError, perform_handshake
+from chronicler.core.schema import NewerSchemaError
 from chronicler.core.workspace_lock import (
     WorkspaceLockedError,
     WorkspaceLockUnavailableError,
