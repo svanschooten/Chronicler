@@ -48,7 +48,7 @@ Both were considered. SSE wins for this codebase:
 - `TaskCompletedEvent` is a frozen dataclass, so
   `TypeAdapter(TaskCompletedEvent).dump_python(event, mode="json")` serialises it, the
   same pattern `RemoteServiceProxy` uses for arguments.
-- The worker and uvicorn already run on one event loop (`_serve_and_work` gathers both),
+- The worker and uvicorn already run on one event loop (`_serve_and_work` runs both),
   so publishing from the worker and reading the queue in a request handler need no
   cross-thread signalling.
 

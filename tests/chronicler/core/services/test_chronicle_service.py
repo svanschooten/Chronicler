@@ -1,9 +1,14 @@
+import asyncio
+import shutil
+import threading
+import time
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import uuid4
 
 import pytest
 
+from chronicler.core.audio_files import is_audio_track
 from chronicler.core.models import Chronicle
 from chronicler.core.schema import LinkRefusedError
 from chronicler.core.services.chronicle_service import (
@@ -498,3 +503,116 @@ def test_the_whole_object_update_is_not_a_remote_method():
 
     assert "edit_chronicle" in exposed
     assert "update_chronicle" not in exposed
+
+
+@pytest.fixture
+def recorded_threads(monkeypatch):
+    """Which thread each of the slow file operations ran on."""
+    threads = {}
+
+    def record(name):
+        real = getattr(shutil, name)
+
+        def wrapper(*args, **kwargs):
+            threads[name] = threading.current_thread()
+            return real(*args, **kwargs)
+
+        monkeypatch.setattr(shutil, name, wrapper)
+
+    record("move")
+    record("rmtree")
+    return threads
+
+
+@pytest.mark.asyncio
+async def test_moving_and_removing_audio_leaves_the_event_loop_free(tmp_path, recorded_threads):
+    """Ticket 093: to a linked chronicle on another disk, a move is a full copy."""
+    chronicle_id = uuid4()
+    service, imports_dir, _sources_dir = _service_with_workspace(tmp_path, chronicle_id)
+    staged = imports_dir / "staged.mp3"
+    staged.write_text("audio")
+
+    stored = Path(await service.add_audio_source(chronicle_id, str(staged), "recording.mp3"))
+    await remove_directory(stored.parent)
+
+    assert set(recorded_threads) == {"move", "rmtree"}
+    assert threading.current_thread() not in recorded_threads.values()
+
+
+@pytest.mark.asyncio
+async def test_two_files_with_one_name_added_at_once_are_both_kept(tmp_path, monkeypatch):
+    chronicle_id = uuid4()
+    service, imports_dir, _sources_dir = _service_with_workspace(tmp_path, chronicle_id)
+    real_move = shutil.move
+
+    def slow_move(source, destination):
+        time.sleep(0.1)
+        return real_move(source, destination)
+
+    monkeypatch.setattr(shutil, "move", slow_move)
+    staged = []
+    for text in ("first", "second"):
+        file = imports_dir / f"{text}.mp3"
+        file.write_text(text)
+        staged.append(file)
+
+    stored = await asyncio.gather(
+        *(service.add_audio_source(chronicle_id, str(file), "recording.mp3") for file in staged)
+    )
+
+    assert {Path(path).read_text() for path in stored} == {"first", "second"}
+
+
+def _to_another_disk(monkeypatch, copy):
+    """Makes `shutil.move` copy with `copy`, as it does when a rename is not possible."""
+    real_move = shutil.move
+
+    def move(source, destination):
+        with patch("shutil.os.rename", side_effect=OSError("another disk")):
+            return real_move(source, destination, copy_function=copy)
+
+    monkeypatch.setattr(shutil, "move", move)
+
+
+@pytest.mark.asyncio
+async def test_a_track_is_not_listed_while_it_is_still_being_copied(tmp_path, monkeypatch):
+    """The event loop is free during the copy, so the window can list the folder meanwhile."""
+    chronicle_id = uuid4()
+    service, imports_dir, sources_dir = _service_with_workspace(tmp_path, chronicle_id)
+    staged = imports_dir / "staged.mp3"
+    staged.write_text("audio")
+    listed = []
+
+    def copy(source, destination):
+        Path(destination).write_text("au")
+        listed.extend(path.name for path in sources_dir.iterdir() if is_audio_track(path.name))
+        return shutil.copyfile(source, destination)
+
+    _to_another_disk(monkeypatch, copy)
+
+    stored = Path(await service.add_audio_source(chronicle_id, str(staged), "recording.mp3"))
+
+    assert listed == []
+    assert stored.read_text() == "audio"
+    assert [path.name for path in sources_dir.iterdir()] == ["recording.mp3"]
+    assert not staged.exists()
+
+
+@pytest.mark.asyncio
+async def test_a_copy_that_breaks_off_leaves_nothing_in_the_sources(tmp_path, monkeypatch):
+    chronicle_id = uuid4()
+    service, imports_dir, sources_dir = _service_with_workspace(tmp_path, chronicle_id)
+    staged = imports_dir / "staged.mp3"
+    staged.write_text("audio")
+
+    def copy(_source, destination):
+        Path(destination).write_text("au")
+        raise OSError("disk full")
+
+    _to_another_disk(monkeypatch, copy)
+
+    with pytest.raises(OSError, match="disk full"):
+        await service.add_audio_source(chronicle_id, str(staged), "recording.mp3")
+
+    assert list(sources_dir.iterdir()) == []
+    assert staged.exists()

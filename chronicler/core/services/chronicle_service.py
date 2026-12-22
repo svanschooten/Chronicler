@@ -1,6 +1,7 @@
 import asyncio
 import logging
 import shutil
+import threading
 from collections.abc import Sequence
 from pathlib import Path
 from uuid import UUID
@@ -260,16 +261,37 @@ class ChronicleService:
             # Nothing else will take the staged file, and it would never be listed as a track.
             resolved_source.unlink(missing_ok=True)
             raise
-        stem, suffix = Path(name).stem, Path(name).suffix
-        dest = sources_dir / name
-        counter = 1
-        while dest.exists():
-            dest = sources_dir / f"{stem} ({counter}){suffix}"
-            counter += 1
-
-        shutil.move(resolved_source, dest)
+        dest = await asyncio.to_thread(_move_into, sources_dir, resolved_source, name)
         logger.info(f"Added audio source '{dest.name}' for chronicle {chronicle_id}")
         return str(dest)
+
+
+_move_lock = threading.Lock()
+
+
+def _move_into(directory: Path, source: Path, name: str) -> Path:
+    """
+    Moves `source` into `directory` as `name`, or as "name (1)" and so on if that is taken.
+    Between disks this is a full copy, so run it in a thread. It arrives under a hidden name,
+    which is never listed as a track, and gets its own once it is complete.
+    """
+    stem, suffix = Path(name).stem, Path(name).suffix
+    arriving = directory / f".{source.name}.part"
+    try:
+        shutil.move(source, arriving)
+        # One at a time: choosing a free name and taking it are two steps, and two files
+        # with one name could otherwise both get it.
+        with _move_lock:
+            dest = directory / name
+            counter = 1
+            while dest.exists():
+                dest = directory / f"{stem} ({counter}){suffix}"
+                counter += 1
+            arriving.rename(dest)
+    except BaseException:
+        arriving.unlink(missing_ok=True)
+        raise
+    return dest
 
 
 REMOVAL_ATTEMPTS = 5
@@ -287,7 +309,7 @@ async def remove_directory(path: Path) -> None:
     """
     for attempt in range(REMOVAL_ATTEMPTS):
         try:
-            shutil.rmtree(path)
+            await asyncio.to_thread(shutil.rmtree, path)
             return
         except OSError as error:
             if attempt == REMOVAL_ATTEMPTS - 1:
