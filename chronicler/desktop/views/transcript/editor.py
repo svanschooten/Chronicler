@@ -537,12 +537,14 @@ class TranscriptEditor(ft.Column):
     async def _scroll_to_row(self, line_id: str) -> None:
         """
         Brings a row into view by its key. `scroll_to` only reaches rows the client has
-        built, which a neighbouring row always is.
+        built, which a neighbouring row always is. The row can be gone by now: opening it
+        waits for the client, and paging meanwhile replaces every row.
         """
+        row = self.rows.get(line_id)
+        if row is None:
+            return
         try:
-            await self.line_list.scroll_to(
-                scroll_key=self.rows[line_id].scroll_key, duration=STEP_SCROLL_MS
-            )
+            await self.line_list.scroll_to(scroll_key=row.scroll_key, duration=STEP_SCROLL_MS)
         except DETACHED:
             pass
 

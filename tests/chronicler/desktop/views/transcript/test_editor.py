@@ -1310,6 +1310,30 @@ class TestMovingBetweenLines:
         assert editor.line_list.scroll_to.await_args.kwargs["scroll_key"] == (_row(editor, 1).key)
 
     @pytest.mark.asyncio
+    async def test_paging_before_the_new_field_has_the_focus_is_no_error(self, make_editor):
+        """The row to scroll to is gone by the time the client answers."""
+        editor, _ = make_editor(_long(WINDOW_SIZE + 1))
+        await editor.load()
+        editor.line_list.scroll_to = AsyncMock()
+        await _open_text(editor)
+        asked, answered = asyncio.Event(), asyncio.Event()
+
+        async def focus(_):
+            asked.set()
+            await answered.wait()
+
+        with patch.object(ft.TextField, "focus", focus):
+            step = asyncio.create_task(editor.key_pressed(self._alt("Arrow Down")))
+            await asyncio.wait_for(asked.wait(), timeout=1)
+            await _press(editor, editor.pager.next_button)
+            editor.line_list.scroll_to.reset_mock()
+            answered.set()
+            await step
+
+        assert _texts(editor) == [f"Line {WINDOW_SIZE}"]
+        editor.line_list.scroll_to.assert_not_awaited()
+
+    @pytest.mark.asyncio
     async def test_at_the_end_of_the_window_the_field_saves_and_closes(self, make_editor):
         """Moving to another window stays the pager's job."""
         editor, service = make_editor([_line("Only")])
