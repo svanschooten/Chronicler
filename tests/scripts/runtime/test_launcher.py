@@ -93,3 +93,15 @@ def test_a_removal_that_fails_exits_with_an_error(monkeypatch, capsys):
     printed = capsys.readouterr()
     assert "not installed: recording" in printed.err
     assert "started again" not in printed.out
+
+
+@pytest.mark.parametrize("outdated", [True, False])
+def test_where_says_when_the_components_are_out_of_date(monkeypatch, capsys, outdated):
+    """Ticket 107: a server has no settings page to see it on."""
+    monkeypatch.setattr(components, "outdated", lambda: outdated)
+    monkeypatch.setattr(components, "installed", lambda: ["recording", "server"])
+
+    assert _run(monkeypatch, "components", "where") == 0
+
+    shown = capsys.readouterr().out
+    assert ("components install recording server" in shown) is outdated

@@ -165,6 +165,12 @@ same staging directory. A second one fails with a message. `.install.lock` in th
 Because the directory is keyed by the locks rather than the app version, an update whose
 locks did not change reuses what is already installed.
 
+After an update with newer locks the old set stays in use, and `components.outdated()` is true:
+installing the same components now would give another set. Settings then shows an **Update**
+button, and `components where` the command. Installing or removing anything updates the whole
+set too. A process that already uses the old set keeps those versions until it is started again
+(`updated_after_restart()`).
+
 Inside this build `extras.can_install()` is False and `missing_message()` names the
 component command instead of pip: pip would work, but whatever it installed into the
 runtime would be gone after the next update.

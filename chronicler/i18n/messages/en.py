@@ -80,6 +80,14 @@ MESSAGES = {
             "waiting": "Waiting...",
             "installing": "Installing...",
             "installed": "Installed",
+            "outdated": "Update available",
+            "updated": "Updated after a restart",
+            "update": "Update",
+            "update_title": "Update the components?",
+            "update_confirm": (
+                "All installed components are updated together. This downloads up to {size}. "
+                "The new versions are used after a restart."
+            ),
             "removing": "Removing...",
             "removed": "Removed after a restart",
             "remove": "Remove",
@@ -425,6 +433,7 @@ MESSAGES = {
             "Could not install {name}: {error}\n"
             "The full reason is in Settings, under Optional components."
         ),
+        "updated": "The components are updated. Start Chronicler again to use the new versions.",
         "removed": "{name} is gone when Chronicler starts again",
         "remove_failed": (
             "Could not remove {name}: {error}\n"

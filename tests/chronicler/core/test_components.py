@@ -56,6 +56,7 @@ def runtime(tmp_path, monkeypatch):
 
     monkeypatch.setattr(components.subprocess, "run", pip)
     monkeypatch.setattr(components, "_loaded", set())
+    monkeypatch.setattr(components, "_loaded_outdated", set())
     monkeypatch.setattr(components, "_held", {})
     yield state
     _exit()
@@ -67,6 +68,7 @@ def _exit() -> None:
         os.close(fd)
     components._held.clear()
     components._loaded.clear()
+    components._loaded_outdated.clear()
 
 
 def _active_name() -> str:
@@ -496,3 +498,60 @@ def test_a_folder_that_cannot_be_written_to_can_still_be_used(runtime, monkeypat
     components.activate()
 
     assert str(target) in sys.path
+
+
+class TestNewerLocks:
+    """Ticket 107: an update of Chronicler brings newer locks, and the old set stays in use."""
+
+    @pytest.fixture
+    def updated_app(self, runtime):
+        components.install(["normalization", "server"])
+        _write_lock(runtime.locks, "normalization", version=2)
+        _restart()
+        return runtime
+
+    def test_the_set_is_out_of_date(self, updated_app):
+        assert components.outdated() is True
+        assert components.updated_after_restart() == []
+
+    def test_installing_updates_all_and_works_after_a_restart(self, updated_app):
+        assert components.install(["server"]).ok
+
+        assert components.outdated() is False
+        assert components.updated_after_restart() == ["normalization", "server"]
+
+        _restart()
+        assert components.updated_after_restart() == []
+        assert components.installed() == ["normalization", "server"]
+
+    def test_a_failed_update_leaves_it_out_of_date(self, updated_app):
+        updated_app.returncode = 1
+
+        assert not components.install(["server"]).ok
+        assert components.outdated() is True
+
+    def test_a_component_that_is_new_needs_no_restart(self, updated_app):
+        components.install(["recording"])
+
+        assert "recording" not in components.updated_after_restart()
+
+    @pytest.mark.parametrize("names", [["server"], ["transcription", "normalization"], []])
+    def test_a_set_from_the_same_locks_is_not(self, runtime, names):
+        for name in names:
+            components.install([name])
+
+        assert components.outdated() is False
+
+    def test_nor_is_one_an_earlier_version_named_after_every_component(self, runtime):
+        both = components.components_root() / components.set_key(["normalization", "transcription"])
+        for module in LOCKED["transcription"]:
+            (both / module).mkdir(parents=True)
+        (components.components_root() / "active").write_text(both.name)
+
+        assert components.outdated() is False
+
+    def test_a_newer_lock_of_something_else_does_not_count(self, runtime):
+        components.install(["server"])
+        _write_lock(runtime.locks, "recording", version=2)
+
+        assert components.outdated() is False

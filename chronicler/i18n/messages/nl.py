@@ -81,6 +81,14 @@ MESSAGES = {
             "waiting": "Wacht...",
             "installing": "Installeren...",
             "installed": "Geïnstalleerd",
+            "outdated": "Update beschikbaar",
+            "updated": "Bijgewerkt na een herstart",
+            "update": "Bijwerken",
+            "update_title": "De onderdelen bijwerken?",
+            "update_confirm": (
+                "Alle geïnstalleerde onderdelen worden samen bijgewerkt. Dit downloadt "
+                "maximaal {size}. De nieuwe versies werken na een herstart."
+            ),
             "removing": "Verwijderen...",
             "removed": "Verwijderd na een herstart",
             "remove": "Verwijderen",
@@ -432,6 +440,9 @@ MESSAGES = {
         "install_failed": (
             "{name} kon niet worden geïnstalleerd: {error}\n"
             "De volledige reden staat in Instellingen, onder Optionele onderdelen."
+        ),
+        "updated": (
+            "De onderdelen zijn bijgewerkt. Start Chronicler opnieuw voor de nieuwe versies."
         ),
         "removed": "{name} is weg zodra Chronicler opnieuw start",
         "remove_failed": (

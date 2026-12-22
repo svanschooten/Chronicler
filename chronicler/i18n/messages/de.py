@@ -83,6 +83,14 @@ MESSAGES = {
             "waiting": "Wartet...",
             "installing": "Wird installiert...",
             "installed": "Installiert",
+            "outdated": "Update verfügbar",
+            "updated": "Nach einem Neustart aktualisiert",
+            "update": "Aktualisieren",
+            "update_title": "Die Komponenten aktualisieren?",
+            "update_confirm": (
+                "Alle installierten Komponenten werden zusammen aktualisiert. Dabei werden "
+                "bis zu {size} heruntergeladen. Die neuen Versionen gelten nach einem Neustart."
+            ),
             "removing": "Wird entfernt...",
             "removed": "Nach einem Neustart entfernt",
             "remove": "Entfernen",
@@ -442,6 +450,9 @@ MESSAGES = {
         "install_failed": (
             "{name} konnte nicht installiert werden: {error}\n"
             "Der vollständige Grund steht in den Einstellungen unter Optionale Komponenten."
+        ),
+        "updated": (
+            "Die Komponenten sind aktualisiert. Starte Chronicler neu für die neuen Versionen."
         ),
         "removed": "{name} ist weg, sobald Chronicler neu startet",
         "remove_failed": (

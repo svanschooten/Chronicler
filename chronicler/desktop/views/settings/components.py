@@ -63,7 +63,14 @@ class ComponentList(ft.Column):
         shown: list[ft.Control] = [
             ft.Text(t(f"settings.extras.{state.name.lower()}"), color=self.colors.muted)
         ]
-        if state is State.INSTALLED and extras.is_component(name):
+        if state is State.OUTDATED:
+            shown.append(
+                ft.FilledButton(
+                    t("settings.extras.update"), data=name, on_click=self._update_clicked
+                )
+            )
+        present = state in (State.INSTALLED, State.OUTDATED, State.UPDATED)
+        if present and extras.is_component(name):
             shown.append(
                 ft.TextButton(t("settings.extras.remove"), data=name, on_click=self._remove_clicked)
             )
@@ -86,6 +93,20 @@ class ComponentList(ft.Column):
         name = e.control.data
         if self.settings.extras.auto_install or await self._install_confirmed(name):
             self.installs.start(name)
+
+    async def _update_clicked(self, e) -> None:
+        if self.settings.extras.auto_install or await self._update_confirmed():
+            self.installs.start(e.control.data)
+
+    async def _update_confirmed(self) -> bool:
+        size = sum(
+            extras.get_extra(name).download_mb
+            for name in self.installs.names
+            if self.installs.status(name).state is State.OUTDATED
+        )
+        body: list[ft.Control] = [ft.Text(t("settings.extras.update_confirm", size=f"~{size} MB"))]
+        title = t("settings.extras.update_title")
+        return await self._confirmed(title, body, t("extras.not_now"), t("settings.extras.update"))
 
     async def _remove_clicked(self, e) -> None:
         name = e.control.data

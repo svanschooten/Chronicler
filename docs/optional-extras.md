@@ -138,6 +138,9 @@ buttons change without a restart. A failure keeps its reason on the row.
   then says "Removed after a restart", and until then **Undo** brings it back. See
   [runtime-build.md](runtime-build.md#removing). In a checkout there is no such button: the
   packages are in the user's own Python environment.
+- After an update of Chronicler with newer packages the installed rows say "Update available"
+  and have an **Update** button. It updates all of them together, and the rows then say "Updated
+  after a restart".
 - Both kinds of install go through `extras.install()`: a component in a release, pip in a
   checkout. Where `is_installable()` is False the row shows the pip command instead.
 - A thin client lists only recording. The rest runs on the server.

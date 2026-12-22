@@ -38,6 +38,9 @@ _SET_NAME = re.compile(r"cp\d+-[0-9a-f]{16}")
 _loaded: set[str] = set()
 """The components this process can import. A removed one stays here until the restart."""
 
+_loaded_outdated: set[str] = set()
+"""Those of `_loaded` that came from an outdated set. An update only works after a restart."""
+
 _held: dict[Path, int] = {}
 """The open `.in-use` file of each set this process uses."""
 
@@ -81,7 +84,10 @@ def activate() -> None:
         target = now
     if target is None:
         return
-    _loaded.update(installed())
+    names = set(installed())
+    if outdated():
+        _loaded_outdated.update(names - _loaded)
+    _loaded.update(names)
     if str(target) not in sys.path:
         sys.path.append(str(target))
         importlib.invalidate_caches()
@@ -131,6 +137,21 @@ def removed_after_restart() -> list[str]:
     return sorted(_loaded.difference(installed()))
 
 
+def outdated() -> bool:
+    """
+    Whether the active set came from older locks: installing the same components now would
+    give another set. An update of Chronicler does that when it brings newer versions.
+    """
+    target = active_dir()
+    names = installed()
+    return target is not None and bool(names) and set_key(_needed(names)) != target.name
+
+
+def updated_after_restart() -> list[str]:
+    """The updated components of which this process still has the old version."""
+    return [] if outdated() else sorted(_loaded_outdated.intersection(installed()))
+
+
 def _recorded(target: Path) -> list[str] | None:
     """What the record says is in `target`, or None when it is missing or about another set."""
     try:
@@ -176,6 +197,14 @@ def _without_covered(names: list[str]) -> list[str]:
             kept.append(name)
             covered |= packages[name]
     return kept
+
+
+def _needed(names: list[str]) -> list[str]:
+    """The components to install for a set that offers `names`."""
+    # Earlier versions named the set after every component; one that is there is still good.
+    if (components_root() / set_key(names)).is_dir():
+        return names
+    return _without_covered(names)
 
 
 def install(names: Iterable[str], show_output: bool = False) -> InstallResult:
@@ -282,8 +311,7 @@ def _switch_to(names: list[str], show_output: bool) -> InstallResult:
     if not names:
         (root / ACTIVE_FILE_NAME).unlink(missing_ok=True)
         return InstallResult(ok=True, output="no components are installed")
-    # Earlier versions named the set after every component; one that is there is still good.
-    needed = names if (root / set_key(names)).is_dir() else _without_covered(names)
+    needed = _needed(names)
     final = root / set_key(needed)
     if not final.is_dir():
         staging = root / f"{STAGING_PREFIX}{final.name}"

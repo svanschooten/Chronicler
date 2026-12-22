@@ -27,6 +27,10 @@ class State(Enum):
     WAITING = auto()
     INSTALLING = auto()
     INSTALLED = auto()
+    OUTDATED = auto()
+    """Works, and came from an earlier version of Chronicler with older packages."""
+    UPDATED = auto()
+    """Still the old version in this process, and the new one after a restart."""
     REMOVING = auto()
     REMOVED = auto()
     """Still works in this process, and is gone after a restart."""
@@ -53,6 +57,10 @@ def _probe(name: str) -> Status:
         state = State.MISSING
     elif name in components.removed_after_restart():
         state = State.REMOVED
+    elif components.outdated():
+        state = State.OUTDATED
+    elif name in components.updated_after_restart():
+        state = State.UPDATED
     else:
         state = State.INSTALLED
     return Status(
@@ -98,7 +106,10 @@ class ComponentInstalls:
                 self._set(name, Status(found.state, error, found.lacks_library))
 
     def start(self, name: str) -> asyncio.Task[None]:
-        """Installs `name` in the background, after what was started before it."""
+        """
+        Installs `name` in the background, after what was started before it. Installed ones
+        that are outdated are updated with it, and `name` can be one of those.
+        """
         return self._run(name, self._install)
 
     def remove(self, name: str) -> asyncio.Task[None]:
@@ -164,15 +175,20 @@ class ComponentInstalls:
             found = await asyncio.to_thread(_probe, name)
 
         label = t(f"extras.names.{name}")
-        # A removed component still works until the restart, also when bringing it back failed.
-        failed = found.state is State.REMOVED and not result.ok
+        # These still work, also when bringing them back or updating them failed.
+        failed = found.state in (State.REMOVED, State.OUTDATED) and not result.ok
         if failed or found.state is State.MISSING:
             self._set(name, Status(found.state, result.output, found.lacks_library))
             self._notify_failure("extras.install_failed", label, result.output)
             return
         self._set(name, found)
-        # Installed, but not usable yet: the system library it needs is missing.
-        self.notify(t("extras.installed", name=label) if result.ok else result.output)
+        if not result.ok:
+            # Installed, but not usable yet: the system library it needs is missing.
+            self.notify(result.output)
+        elif found.state is State.UPDATED:
+            self.notify(t("extras.updated"))
+        else:
+            self.notify(t("extras.installed", name=label))
         # It can bring what another one needs, as transcription does for normalization.
         await self.check()
         await self.on_installed()
@@ -195,6 +211,8 @@ class ComponentInstalls:
         self._set(name, found)
         if found.state is State.REMOVED:
             self.notify(t("extras.removed", name=label))
+        # What is left was updated too if it was outdated.
+        await self.check()
 
     def _notify_failure(self, key: str, label: str, output: str) -> None:
         # The last line is where pip gives its reason. The settings page shows all of it.

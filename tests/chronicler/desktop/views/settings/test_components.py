@@ -336,3 +336,47 @@ class TestRemoving:
         await _click(listed, monkeypatch, choice=None)
 
         installs.start.assert_called_once_with("server")
+
+
+class TestUpdating:
+    """Ticket 107."""
+
+    @pytest.fixture(autouse=True)
+    def release(self, monkeypatch):
+        monkeypatch.setattr(extras, "is_component", lambda name: True)
+
+    def test_an_old_component_offers_an_update(self, build):
+        listed, _ = build({"server": Status(State.OUTDATED)})
+
+        assert "Update available" in _text(listed)
+        assert [button.content for button in _buttons(listed)] == ["Update"]
+        assert [button.content for button in _remove_buttons(listed)] == ["Remove"]
+
+    def test_after_it_a_restart_is_needed(self, build):
+        listed, _ = build({"server": Status(State.UPDATED)})
+
+        assert "Updated after a restart" in _text(listed)
+        assert _buttons(listed) == []
+
+    @pytest.mark.asyncio
+    async def test_it_asks_first_with_the_size_of_all(self, build, monkeypatch):
+        listed, installs = build(
+            {"recording": Status(State.MISSING), "server": Status(State.OUTDATED)}
+        )
+        installs._statuses["recording"] = Status(State.UPDATED)
+        listed._changed()
+
+        dialog = await _click(listed, monkeypatch, choice=1)
+
+        assert "~10 MB" in _text(dialog)
+        assert "restart" in _text(dialog)
+        installs.start.assert_called_once_with("server")
+
+    @pytest.mark.asyncio
+    async def test_install_without_asking_updates_at_once(self, build, monkeypatch):
+        settings = Settings(extras={"auto_install": True})
+        listed, installs = build({"server": Status(State.OUTDATED)}, settings)
+
+        await _click(listed, monkeypatch, choice=None)
+
+        installs.start.assert_called_once_with("server")

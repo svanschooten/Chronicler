@@ -54,6 +54,9 @@ def where() -> int:
     print(f"executable={sys.executable}")
     print(f"flet_client={packaged_flet_client()}")
     print(f"components={components.active_dir()}")
+    if components.outdated():
+        print("The components are out of date. To update them:")
+        print(f"  components install {' '.join(components.installed())}")
     return 0
 
 

@@ -24,6 +24,8 @@ class Machine:
         self.most_at_once = 0
         self.removed: set[str] = set()
         self.remove_result = InstallResult(ok=True, output="")
+        self.outdated = False
+        self.updated: list[str] = []
 
     def import_error(self, name):
         return self.errors.get(name, ImportError("no module"))
@@ -56,6 +58,8 @@ def machine(monkeypatch):
     monkeypatch.setattr(extras, "install", machine.install)
     monkeypatch.setattr(components, "remove", machine.remove)
     monkeypatch.setattr(components, "removed_after_restart", lambda: sorted(machine.removed))
+    monkeypatch.setattr(components, "outdated", lambda: machine.outdated)
+    monkeypatch.setattr(components, "updated_after_restart", lambda: machine.updated)
     monkeypatch.setattr(extras, "lacks_system_library", lambda name: False)
     monkeypatch.setattr(extras, "is_installable", lambda name: True)
     return machine
@@ -429,3 +433,65 @@ async def test_an_install_that_brings_another_one_too_shows_on_both(machine, mon
     await installs.start("transcription")
 
     assert installs.status("normalization").state is State.INSTALLED
+
+
+class TestUpdating:
+    """Ticket 107."""
+
+    @pytest.fixture
+    def outdated(self, machine):
+        machine.errors["server"] = None
+        machine.errors["recording"] = None
+        machine.outdated = True
+        return machine
+
+    @pytest.mark.asyncio
+    async def test_only_what_is_installed_can_be_updated(self, outdated):
+        installs = _installs("server", "transcription")
+
+        await installs.check()
+
+        assert installs.status("server").state is State.OUTDATED
+        assert installs.status("transcription").state is State.MISSING
+
+    @pytest.mark.asyncio
+    async def test_updating_one_updates_all(self, outdated, monkeypatch):
+        def install(name):
+            outdated.outdated, outdated.updated = False, ["recording", "server"]
+            return outdated.install(name)
+
+        monkeypatch.setattr(extras, "install", install)
+        installs = _installs("server", "recording")
+        await installs.check()
+
+        await installs.start("server")
+
+        assert installs.status("server").state is State.UPDATED
+        assert installs.status("recording").state is State.UPDATED
+        assert "Start Chronicler again" in _told(installs)[-1]
+
+    @pytest.mark.asyncio
+    async def test_a_failed_update_says_why(self, outdated):
+        outdated.results["server"] = InstallResult(ok=False, output="No network")
+        installs = _installs("server")
+
+        await installs.start("server")
+
+        assert installs.status("server").state is State.OUTDATED
+        assert installs.status("server").error == "No network"
+
+    @pytest.mark.asyncio
+    async def test_removing_one_updates_the_others(self, outdated, monkeypatch):
+        """What is left is installed from the new locks."""
+
+        def remove(names):
+            outdated.outdated, outdated.updated = False, ["recording"]
+            return outdated.remove(names)
+
+        monkeypatch.setattr(components, "remove", remove)
+        installs = _installs("server", "recording")
+        await installs.check()
+
+        await installs.remove("server")
+
+        assert installs.status("recording").state is State.UPDATED
