@@ -33,8 +33,8 @@ holds the problem and its evidence.
   because it could corrupt memory, and so crash the app, on audio with an unusual channel
   layout. `certifi`, `filelock`, `msgpack` and `oauthlib` move to versions without known
   advisories. `pillow` moves to 13.0.0, which fixes the ones it had. One was published since
-  that has no fix yet, in `ImageMath`, which Chronicler does not use (101). A
-  component that is already installed keeps the old `av` until it is updated in Settings.
+  that has no fix yet, in `ImageMath`, which Chronicler does not use (101). A component that
+  is already installed keeps the old `av` until it is updated in Settings.
 * Settings lists the optional components, with a button to install each one. It works without
   a restart, and an install goes on when the page is left (103).
 * Transcription and normalization are separate components, and the app remembers which ones
