@@ -12,7 +12,7 @@ from uvicorn.server import HANDLED_SIGNALS
 from chronicler.core.config import Settings, get_settings
 from chronicler.core.database_manager import DatabaseManager, NewerSchemaError
 from chronicler.core.rpc import RpcServer
-from chronicler.core.services.services import local_services, service_classes
+from chronicler.core.services.services import local_services
 from chronicler.core.worker_wiring import build_worker_manager
 from chronicler.core.workers import WorkerManager
 from chronicler.core.workspace_lock import (
@@ -65,6 +65,8 @@ def run_server(host: str = "0.0.0.0", port: int = 8000):
 
 def served_services() -> list[type]:
     """The service classes a server publishes. `RpcServer` serves only what it is given."""
+    from chronicler.core.services.services import service_classes
+
     return list(service_classes().values())
 
 
