@@ -1,3 +1,5 @@
+import shutil
+import threading
 from pathlib import Path
 
 import pytest
@@ -124,3 +126,25 @@ async def test_remote_file_stager_uploads_and_returns_server_path(tmp_path):
         assert Path(staged_path).read_text() == "Alice: hi\n"
     finally:
         await db_manager.close_all()
+
+
+@pytest.mark.asyncio
+async def test_staging_leaves_the_event_loop_free(tmp_path, monkeypatch):
+    """Ticket 093: copying 1 GiB stalled the window for as long as the copy took."""
+    imports_dir = tmp_path / "imports"
+    imports_dir.mkdir()
+    picked = tmp_path / "recording.mp3"
+    picked.write_text("audio")
+    threads = []
+    real_copy = shutil.copyfile
+
+    def copyfile(*args):
+        threads.append(threading.current_thread())
+        return real_copy(*args)
+
+    monkeypatch.setattr(shutil, "copyfile", copyfile)
+
+    await LocalFileStager(imports_dir).stage(str(picked))
+
+    assert len(threads) == 1
+    assert threads[0] is not threading.current_thread()

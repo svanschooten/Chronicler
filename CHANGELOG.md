@@ -27,6 +27,22 @@ holds the problem and its evidence.
 | Audit 1-4 | The code audit's first four waves: tickets 001-028, 067 and 068, see below | 2026-11-10 |
 | Audit 5-11 | Quick fixes, safety and search, progress and restore, then a transcript editor that reads like the transcript: see below | 2026-11-17 |
 
+## Wave 12, reliability (2026-12-21)
+
+* A retried import or summary no longer saves its result twice, and *Run again* on a finished
+  summary still writes a new one (087).
+* A release whose tag does not match `__version__` fails before anything is built, instead
+  of the workflow writing the tag over it (088).
+* Stopping a server returns its running task to the queue, so a transcription runs again at
+  the next start instead of failing. Stopping the worker also stops the transcription at
+  its next segment (089).
+* An imported transcript's staged copy is deleted once it is saved, and opening a workspace
+  removes staged files no task needs. *Run again* is no longer offered for a finished import,
+  which has no file left to read (090).
+* Restoring a snapshot waits for a write that is still running, which could be lost (091).
+* An API key may have any characters, and a wrong one always gets a 403 (092).
+* Copying, moving and uploading a large file no longer freezes the app or the server (093).
+
 ## The code audit, waves 5-11 (2026-11-10 to 2026-11-17)
 
 * **Wave 5, quick fixes.** A failed link no longer leaves a broken chronicle, and Link
