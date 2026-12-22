@@ -12,11 +12,14 @@ of 056's window of rows. Their design is in
 [docs/superpowers/specs/2026-11-13-inline-transcript-editor-design.md](../docs/superpowers/specs/2026-11-13-inline-transcript-editor-design.md).
 Tickets 087-098 came out of a review of the whole application at `fb6d974`, after v1.2.2,
 and their line numbers refer to that commit.
+Tickets 101-105 came out of using 1.2.4, the first release without the optional features
+inside. The design of 102-105 is in
+[docs/superpowers/specs/2026-12-22-components-in-settings-design.md](../docs/superpowers/specs/2026-12-22-components-in-settings-design.md).
 
 ## How to use this list
 
-- **The waves are the recommended order.** All of them are done. Within a wave,
-  tickets are listed in the order to take them, which is not always numeric.
+- **The waves are the recommended order.** Waves 1-14 are done and wave 15 is open. Within
+  a wave, tickets are listed in the order to take them, which is not always numeric.
 - Numbers 001-066 were assigned by importance, then dependencies. Later tickets got the
   next free number, so their numbers say nothing about their order: each sits in the wave
   where it belongs.
@@ -52,13 +55,14 @@ Merged tickets are left in for context.
 | Archive view | 072 → 063 → 078 | Same parts of `desktop/views/archive/view.py` |
 | Dialogs and recording | 073 → 036 | Same code in `desktop/dialogs.py` and `views/transcript/recording.py` |
 | Desktop shell | 007 → 027 → 041 | Same parts of `desktop/app.py`. Schedule 041 alone, because it conflicts with most open desktop work |
-| Runtime locks | 016, 067, then 035 | Each regenerates `scripts/runtime/locks/`. Merge one, then regenerate on top of it |
+| Runtime locks | 016, 067, then 035, 101 | Each regenerates `scripts/runtime/locks/`. Merge one, then regenerate on top of it |
 | CI workflow | 004 → 005 → 044 | Same file |
 | Release workflow | 081 → 088 → 059 | Same file |
 | Database manager | 090 → 091 → 095 | Same parts of `core/database_manager.py`. 095 moves the code the others change |
 | RPC server | 090 → 092 → 093 → 097 | Same file, `core/rpc.py`: `/upload` and the key check |
 | Server start and stop | 089 → 097 | Same file, `server/main.py` |
 | Transcript editor | 056 → 086 → 036 → 041 → 082 → 084 → 085 → 098 | Same parts of `desktop/views/transcript/editor.py` and `desktop/widgets.py`. 082 builds on 056 (PR #92) |
+| Components | 100 → 102 → 103 → 104 → 105 | Same code in `scripts/runtime/launcher.py`, `core/extras.py` and the settings page. Each needs the one before it, except that 105 can go before 104 |
 | Speaker matching | 040 → 043 → 083 | Same callers of `get_or_create_speaker` in the handlers and `TranscriptService` |
 
 ## Reading a ticket
@@ -350,3 +354,17 @@ Found while checking 098 in a real client.
 ### Wave 14: one release format
 
 - [x] [059-S15 Retire the PyInstaller build](059-S15_retire_pyinstaller.md) · medium · S · after 016
+
+### Wave 15: components without a terminal
+
+101 is a fix for what 1.2.4 installs and can be released on its own, as 1.2.5.
+
+- [ ] [101-H8 The release installs a withdrawn audio library](101-H8_withdrawn_av_in_locks.md) · high · S
+
+- [ ] [102-S21 Move the component sets into the app](102-S21_component_sets_in_the_app.md) · low · M
+
+- [ ] [103-F8 Install components in Settings](103-F8_install_components_in_settings.md) · medium · M · after 102
+
+- [ ] [104-F9 Greyed-out buttons refer to Settings, or install at once](104-F9_buttons_for_missing_components.md) · medium · S · after 103
+
+- [ ] [105-F10 Remove components in Settings](105-F10_remove_components.md) · low · M · after 102, 103
