@@ -167,7 +167,7 @@ def archive_runtime(root: Path, work: Path) -> Path:
         with tarfile.open(fileobj=stream, mode="w|") as bundle:
             bundle.add(root / "python", arcname="python")
 
-    # A content-addressed name makes cargo re-embed the archive whenever it changes.
+    # Named after its content, so a build folder shows which runtime it holds.
     archive = work / f"runtime-{sha256_of(staging)[:12]}.tar.zst"
     for stale in work.glob("runtime-*.tar.zst"):
         stale.unlink()
@@ -217,6 +217,10 @@ def build_launcher(
         "PYAPP_IS_GUI": "1" if variant == "gui" else "0",
         "PYAPP_EXEC_SPEC": f"{LAUNCHER_MODULE}:main",
     }
+    # Cargo goes by file dates, and the source was just unpacked with the old ones. PyApp does
+    # not tell it which variables it read either, so without this a second build keeps the
+    # runtime of the first. Only PyApp itself is compiled again, not what it depends on.
+    run(cargo, "clean", "--release", "--package", "pyapp", env=env, cwd=source)
     run(cargo, "build", "--release", env=env, cwd=source)
     return work / "pyapp-target" / "release" / f"pyapp{spec.executable_suffix}"
 

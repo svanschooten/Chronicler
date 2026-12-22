@@ -368,3 +368,5 @@ Found while checking 098 in a real client.
 - [ ] [104-F9 Greyed-out buttons refer to Settings, or install at once](104-F9_buttons_for_missing_components.md) · medium · S · after 103
 
 - [ ] [105-F10 Remove components in Settings](105-F10_remove_components.md) · low · M · after 102, 103
+
+- [x] [106-M18 Building the release twice keeps the first runtime](106-M18_stale_runtime_in_rebuild.md) · medium · XS
