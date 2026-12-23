@@ -140,3 +140,22 @@ def test_the_subsystems_report_fails_on_an_executable_without_resources(
         smoke.main()
 
     assert "Chronicler-gui.exe: console" in capsys.readouterr().out
+
+
+def test_the_runtime_has_to_name_the_file_that_was_started(tmp_path, monkeypatch):
+    """Without it "Start with Windows" is not offered (ticket 120)."""
+    binary = tmp_path / "Chronicler-console"
+    binary.touch()
+    (tmp_path / "other").touch()
+    monkeypatch.chdir(tmp_path)
+
+    def knows(told: object) -> bool:
+        where = f"prefix=/x\nlauncher={told}\nflet_client=/y\n"
+        return smoke.knows_its_launcher(where, Path("Chronicler-console"))
+
+    assert knows(binary)
+    assert knows(tmp_path / "." / ".." / tmp_path.name / binary.name)
+    assert not knows(tmp_path / "other")
+    assert not knows(tmp_path / "gone")
+    for told in ("1", "None", "", "Chronicler-console"):
+        assert not knows(told)

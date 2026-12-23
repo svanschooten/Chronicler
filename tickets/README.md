@@ -410,6 +410,9 @@ applying to SignPath needs 108 and 109.
 
 ### Wave 18: two computers without a terminal
 
+Released as 1.3.0, together with wave 17. 119 and 120 are built, and stay open until that release
+has been tried on two Windows computers.
+
 - [x] [118-F12 Switch between Full Stack and Thin Client in the app](118-F12_switch_mode_in_the_app.md) · high · S
 
 - [ ] [119-F13 Share this workspace from the desktop app](119-F13_share_this_workspace.md) · high · M

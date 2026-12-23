@@ -13,6 +13,7 @@ and has no output.
 
 import argparse
 import json
+import re
 import secrets
 import socket
 import struct
@@ -79,6 +80,12 @@ def step(title: str) -> None:
     print(f"\n== {title}", flush=True)
 
 
+def knows_its_launcher(where: str, binary: Path) -> bool:
+    """Compares the files: Windows can spell the path of one file in several ways."""
+    (told,) = re.findall(r"^launcher=(.*?)\r?$", where, re.MULTILINE) or [""]
+    return Path(told).is_absolute() and Path(told).exists() and binary.samefile(told)
+
+
 def run(binary: Path, *arguments: str) -> str:
     completed = subprocess.run(
         [str(binary), *arguments], capture_output=True, text=True, encoding="utf-8"
@@ -102,7 +109,7 @@ def smoke(binary: Path, cache: Path) -> None:
     if "flet_client=None" in where:
         raise SystemExit("The runtime did not find the Flet client it ships")
     # "Start with Windows" needs it.
-    if f"launcher={binary.resolve()}" not in where:
+    if not knows_its_launcher(where, binary):
         raise SystemExit("The runtime does not know which file was started")
 
     step("component install")
