@@ -15,6 +15,8 @@ def release(monkeypatch):
     """A released Chronicler.exe, as its own process sees it."""
     monkeypatch.setenv("PYAPP", LAUNCHER)
     monkeypatch.setattr(sys, "executable", r"C:\pyapp\python\pythonw.exe")
+    # Every test has a configuration file of its own, which would be in the command.
+    monkeypatch.setattr(autostart, "config_file_override", lambda: None)
 
 
 @pytest.fixture
@@ -81,6 +83,31 @@ def test_a_moved_or_updated_file_corrects_the_entry(registry, monkeypatch):
     autostart.refresh()
 
     assert autostart._entry() == r"C:\New\Chronicler.exe --minimized"
+
+
+@pytest.mark.parametrize("launcher", [r"C:\Chronicler.exe", f'"{LAUNCHER}"'])
+def test_an_entry_belongs_to_the_configuration_it_starts(release, monkeypatch, tmp_path, launcher):
+    assert autostart._is_ours(f"{launcher} --minimized")
+    assert not autostart._is_ours(f"{launcher} --config other.yaml --minimized")
+    assert not autostart._is_ours(None)
+
+    monkeypatch.setattr(autostart, "config_file_override", lambda: tmp_path / "my config.yaml")
+    assert not autostart._is_ours(f"{launcher} --minimized")
+    assert autostart._is_ours(f"{launcher} {autostart._arguments()}")
+
+
+@windows
+def test_another_configuration_leaves_the_entry_alone(registry, monkeypatch, tmp_path):
+    autostart.turn_on()
+    before = autostart._entry()
+    with monkeypatch.context() as second:
+        second.setattr(autostart, "config_file_override", lambda: tmp_path / "second.yaml")
+        autostart.refresh()
+        assert not autostart.is_on()
+        autostart.turn_off()
+
+    assert autostart._entry() == before
+    assert autostart.is_on()
 
 
 @windows

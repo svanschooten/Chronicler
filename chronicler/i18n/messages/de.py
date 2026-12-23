@@ -100,6 +100,12 @@ MESSAGES = {
             "copy_failed": "Kopieren fehlgeschlagen: {error}",
             "failed": "Der Arbeitsbereich konnte nicht freigegeben werden: {error}",
             "on": "Im Netzwerk freigegeben",
+            "not_now": "Zurzeit nicht freigegeben",
+            "not_now_description": (
+                "Dieser Arbeitsbereich war freigegeben, und Chronicler gibt ihn beim nächsten "
+                "Start wieder frei. Schalte oben ein, um es jetzt zu versuchen."
+            ),
+            "forget": "Nicht mehr freigeben",
         },
         "transcription": {
             "title": "Standardwerte für Transkription",

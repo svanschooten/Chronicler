@@ -99,6 +99,12 @@ MESSAGES = {
             "copy_failed": "Kopiëren is mislukt: {error}",
             "failed": "De werkruimte kon niet worden gedeeld: {error}",
             "on": "Gedeeld in je netwerk",
+            "not_now": "Nu niet gedeeld",
+            "not_now_description": (
+                "Deze werkruimte werd gedeeld, en Chronicler deelt hem bij de volgende start "
+                "weer. Zet de schakelaar hierboven aan om het nu te proberen."
+            ),
+            "forget": "Niet meer delen",
         },
         "transcription": {
             "title": "Standaardwaarden transcriptie",

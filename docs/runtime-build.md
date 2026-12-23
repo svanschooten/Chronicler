@@ -228,6 +228,9 @@ An update is a new file, and a user can move the old one. Windows then finds not
 old path and says nothing, so every start corrects an existing entry. The new file has to be
 opened once by hand.
 
+There is one entry, for one configuration. A Chronicler with another `--config` shows the switch
+off and does not touch the entry, until the user turns the switch on there.
+
 ## The desktop has no console
 
 `pythonw.exe` has no `sys.stdin`, `sys.stdout` or `sys.stderr`, and a Linux binary started

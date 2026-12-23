@@ -17,7 +17,9 @@ from tests.chronicler.desktop.controls import find_controls, text_values
 
 @pytest.fixture
 def shared():
-    state = MagicMock(running=False, addresses=["192.168.1.10"], address="192.168.1.10")
+    state = MagicMock(
+        running=False, wanted=False, addresses=["192.168.1.10"], address="192.168.1.10"
+    )
     state.settings = Settings(api_key="the-key")
     state.key_is_fixed = False
     state.url_for = lambda address: f"http://{address}:8000"
@@ -35,8 +37,8 @@ def shared():
 @pytest.fixture
 def make_card(shared, attach_page):
     def make(installs=None) -> SharingCard:
-        card = lambda title, text, action, description_control: ft.Row(  # noqa: E731
-            [ft.Text(title), description_control, action]
+        card = lambda title, text, action, description_control=None: ft.Row(  # noqa: E731
+            [ft.Text(title), description_control or ft.Text(text), action]
         )
         built = SharingCard(shared, installs, theme_colors(True), card, MagicMock())  # type: ignore[arg-type]
         attach_page(SharingCard).clipboard.set = AsyncMock()
@@ -81,6 +83,22 @@ async def test_turning_it_on_shows_what_to_enter_on_the_other_computer(
     shared.stop.assert_awaited_once()
     assert [c.args[0] for c in shared.remember.call_args_list] == [True, False]
     assert "http://192.168.1.10:8000" not in text_values(card)
+
+
+@pytest.mark.asyncio
+async def test_sharing_that_did_not_come_back_can_be_turned_off(make_card, shared):
+    """The switch is off by then, so it cannot do that."""
+    shared.wanted = True
+    shared.remember.side_effect = lambda wanted: setattr(shared, "wanted", wanted)
+    card = make_card()
+    assert t("settings.sharing.not_now") in text_values(card)
+
+    (forget,) = find_controls(card, lambda c: isinstance(c, ft.TextButton))
+    await forget.on_click(None)
+
+    shared.remember.assert_called_once_with(False)
+    shared.stop.assert_awaited_once()
+    assert t("settings.sharing.not_now") not in text_values(card)
 
 
 def test_the_warning_is_there_before_it_is_turned_on(make_card):

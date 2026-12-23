@@ -4,6 +4,9 @@ Starting with Windows, for this user only. See docs/runtime-build.md.
 The entry in the registry is the only record: Chronicler's own settings do not repeat it, so
 the two cannot disagree. It names the executable the user started, which a release passes on
 in `PYAPP`. An update is a new file, so `refresh` corrects the entry at every start.
+
+There is one entry. It belongs to the configuration it starts, so a Chronicler with another
+`--config` leaves it alone until the user turns the switch on there.
 """
 
 import logging
@@ -35,9 +38,22 @@ def command() -> str | None:
     if not Path(launcher).is_absolute():
         # Up to 1.2.6 the launcher did not say where it is.
         return None
+    return f"{subprocess.list2cmdline([launcher])} {_arguments()}"
+
+
+def _arguments() -> str:
     config = config_file_override()
     options = ["--config", str(config.resolve())] if config is not None else []
-    return subprocess.list2cmdline([launcher, *options, MINIMIZED])
+    return subprocess.list2cmdline([*options, MINIMIZED])
+
+
+def _is_ours(entry: str | None) -> bool:
+    """Whether an entry starts this configuration, whichever executable it names."""
+    if entry is None:
+        return False
+    # Only a path with a space in it is quoted.
+    end = entry.find('"', 1) + 1 if entry.startswith('"') else entry.find(" ")
+    return entry[end:].strip() == _arguments()
 
 
 def _entry() -> str | None:
@@ -51,7 +67,7 @@ def _entry() -> str | None:
 
 
 def is_on() -> bool:
-    return _entry() is not None
+    return _is_ours(_entry())
 
 
 def turn_on() -> None:
@@ -75,7 +91,8 @@ def refresh() -> None:
     if wanted is None:
         return
     try:
-        if _entry() not in (None, wanted):
+        entry = _entry()
+        if _is_ours(entry) and entry != wanted:
             logger.info("Starting with Windows now uses this copy of Chronicler")
             turn_on()
     except OSError:

@@ -132,7 +132,9 @@ worker, so there is no second process to fight over the workspace's lock.
 - `DesktopApp.cleanup` stops sharing before it closes the databases.
 - `share_workspace` in the settings remembers what was shared, and the next start shares it
   again. It holds the workspace's path, so a different workspace is not shared by accident.
-- While sharing, `window.prevent_close` is on and closing the window asks first.
+  When that fails, Settings offers to stop trying: the switch itself is off by then.
+- While sharing, `window.prevent_close` is on and closing the window asks first. The window is
+  restored for that, and for a failure at the start: both are easy to miss while minimized.
 - **Start with Windows** is described in [runtime-build.md](runtime-build.md#start-with-windows).
 - A change from another computer shows when a view is opened, or when a task finishes. There
   is no push: see [live-updates.md](live-updates.md).

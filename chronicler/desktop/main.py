@@ -286,6 +286,8 @@ def show_startup_failure(
     way on that needs no configuration file.
     """
     colors = theme_colors(dark_mode)
+    # Started with Windows it is minimized, and nobody would know. `page.add` below sends it.
+    page.window.minimized = False
     clicked = False
 
     def once(action: Callable[[], Awaitable[None]]):

@@ -304,9 +304,16 @@ class DesktopApp:
         try:
             if not await asyncio.to_thread(extras.is_available, "server"):
                 raise RuntimeError(extras.missing_message("server"))
+            if not self.sharing.wanted:
+                # Turned off in Settings in the meantime.
+                return
             await self.sharing.start()
         except Exception as error:
             logger.exception("Could not share the workspace again")
+            if self.page is not None:
+                # Started with Windows it is minimized, and nobody would see the message.
+                self.page.window.minimized = False
+                self.page.update()
             self._notify(t("settings.sharing.failed", error=error))
 
     async def _on_window_event(self, event: ft.WindowEvent) -> None:
@@ -318,6 +325,10 @@ class DesktopApp:
         try:
             choice = "close"
             if self.sharing is not None and self.sharing.running:
+                # Closed from the taskbar it can be minimized, with the question inside it.
+                page.window.minimized = False
+                page.update()
+                await page.window.to_front()
                 choice = await ask_choice(
                     page,
                     t("closing.title"),

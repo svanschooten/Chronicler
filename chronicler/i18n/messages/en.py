@@ -96,6 +96,12 @@ MESSAGES = {
             "copy_failed": "Could not copy: {error}",
             "failed": "Could not share the workspace: {error}",
             "on": "Shared on your network",
+            "not_now": "Not shared at the moment",
+            "not_now_description": (
+                "This workspace was shared before, and Chronicler shares it again at the next "
+                "start. To try now, turn on the switch above."
+            ),
+            "forget": "Do not share again",
         },
         "transcription": {
             "title": "Transcription defaults",

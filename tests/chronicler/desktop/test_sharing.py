@@ -231,6 +231,7 @@ def window(app, sharing):
     """The app with a window, as `run` leaves it."""
     app.page = MagicMock()
     app.page.window.destroy = AsyncMock()
+    app.page.window.to_front = AsyncMock()
     app.page.window.minimized = False
     sharing.listen(app._on_sharing_changed)
     return app.page.window
@@ -279,16 +280,46 @@ async def test_closing_the_app_does_not_forget_it(app, sharing):
 
 
 @pytest.mark.asyncio
-async def test_it_is_shared_again_or_says_why_not(app, sharing, monkeypatch):
+async def test_it_is_shared_again_or_says_why_not(app, sharing, window, monkeypatch):
     app._notify = MagicMock()
+    sharing.remember(True)
+    window.minimized = True
     await app._share_again()
     assert sharing.running
+    assert window.minimized is True
     app._notify.assert_not_called()
 
     await sharing.stop()
     monkeypatch.setattr(sharing, "start", AsyncMock(side_effect=SharingError("no port")))
     await app._share_again()
     assert "no port" in app._notify.call_args[0][0]
+    assert window.minimized is False, "or nobody sees it"
+
+
+@pytest.mark.asyncio
+async def test_it_is_not_shared_again_when_turned_off_in_the_meantime(app, sharing):
+    app._notify = MagicMock()
+    await app._share_again()
+
+    assert not sharing.running
+    app._notify.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_a_minimized_window_is_restored_before_it_asks(app, sharing, window, monkeypatch):
+    seen = []
+
+    async def ask(*_args, **_options):
+        seen.append(window.minimized)
+        return "cancel"
+
+    monkeypatch.setattr(app_module, "ask_choice", ask)
+    await sharing.start()
+    window.minimized = True
+    await app._on_window_event(press_close())
+
+    assert seen == [False]
+    window.to_front.assert_awaited_once()
 
 
 @pytest.mark.asyncio
