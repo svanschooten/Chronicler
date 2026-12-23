@@ -136,6 +136,27 @@ def _drop_invalid_sections(raw: dict[str, Any]) -> dict[str, Any]:
     return cleaned
 
 
+def _move_server_key(raw: dict[str, Any]) -> dict[str, Any]:
+    """
+    Up to 1.2.6 a thin client kept the key of its server in `api_key`, which is the key this
+    computer hands out itself. Moves it, so it is never offered as this computer's own. A file
+    that names `server_api_key`, even without a value, was saved since: its `api_key` is its own.
+    """
+    mode = raw.get("mode")
+    mode = LEGACY_MODES.get(mode, mode) if isinstance(mode, str) else None
+    thin = mode == Mode.THIN_CLIENT or (
+        mode not in list(Mode) and raw.get("server_url") and not raw.get("workspace_path")
+    )
+    if not thin or not raw.get("api_key") or "server_api_key" in raw:
+        return raw
+    return {**raw, "server_api_key": raw["api_key"], "api_key": None}
+
+
+def _environment_key(settings_cls: type[BaseSettings]) -> str | None:
+    """CHRONICLER_API_KEY, which wins over the file's `api_key`. A `.env` file does not."""
+    return EnvSettingsSource(settings_cls)().get("api_key")
+
+
 def _write_owner_only(path: Path, data: bytes) -> None:
     """
     Writes `data` to a file only its owner can read: a backup of a config can hold API
@@ -153,7 +174,11 @@ class FileConfigSettingsSource(PydanticBaseSettingsSource):
 
     def __call__(self) -> dict[str, Any]:
         path = resolve_config_file()
-        return _drop_invalid_sections(_read_config(path)) if path is not None else {}
+        if path is None:
+            return {}
+        raw = _drop_invalid_sections(_read_config(path))
+        # Moved, the old key would win over the one in the environment that replaces it.
+        return raw if _environment_key(self.settings_cls) else _move_server_key(raw)
 
 
 def _deep_merge(target: dict[str, Any], extra: dict[str, Any]) -> None:
@@ -207,7 +232,10 @@ class Settings(BaseSettings):
     app_name: str = "Chronicler"
     workspace_path: Path | None = None
     server_url: str | None = None
+    server_api_key: str | None = None
+    """The key of the server a thin client connects to."""
     api_key: str | None = None
+    """The key this computer asks of others when it is the server."""
     mode: Mode | None = None
     dark_mode: bool = True
 
@@ -270,12 +298,20 @@ class Settings(BaseSettings):
         mode = self.effective_mode
         return Mode.FULL_STACK if mode is Mode.SERVER else mode
 
+    @property
+    def key_for_server(self) -> str | None:
+        """
+        What a thin client sends. Falls back to `api_key` because CHRONICLER_API_KEY used to
+        be the way to give it one.
+        """
+        return self.server_api_key or self.api_key
+
     def validate_for_mode(self, mode: Mode) -> bool:
         """Whether the settings are complete enough to run in a given mode."""
         if mode is Mode.SERVER:
             return self.workspace_path is not None and bool(self.api_key)
         if mode is Mode.THIN_CLIENT:
-            return bool(self.server_url) and bool(self.api_key)
+            return bool(self.server_url) and bool(self.key_for_server)
         return self.workspace_path is not None
 
     def save(self) -> Path:
@@ -293,9 +329,11 @@ class Settings(BaseSettings):
 
         values = json.loads(self.model_dump_json())
         existing: dict[str, Any] = {}
+        keeps_old_key = False
         if target.exists():
             try:
-                existing = _load_config(target)
+                raw = _load_config(target)
+                existing = _move_server_key(raw)
             except Exception:
                 backup = target.with_name(target.name + ".bak")
                 logger.warning(
@@ -305,7 +343,23 @@ class Settings(BaseSettings):
                     exc_info=True,
                 )
                 _write_owner_only(backup, target.read_bytes())
+            else:
+                # As long as the environment's key stands in for the old one, the file stays as
+                # it was: moved here, the old key would win at the next start.
+                keeps_old_key = (
+                    existing is not raw
+                    and self.effective_mode is Mode.THIN_CLIENT
+                    and not self.server_api_key
+                    and bool(_environment_key(type(self)))
+                )
+                if keeps_old_key:
+                    existing = raw
         _keep_file_values(values, self._environment_values(), existing)
+        if keeps_old_key:
+            values.pop("server_api_key", None)
+        else:
+            # Always there, also when the environment has it: see `_move_server_key`.
+            values.setdefault("server_api_key", None)
 
         # Written to a temp file beside the target, then swapped in, so a crash cannot leave a
         # truncated config. mkstemp creates it owner-only (600): the file can hold API keys.

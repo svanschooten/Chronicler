@@ -4,6 +4,7 @@ from collections.abc import AsyncIterator, Callable
 from contextlib import asynccontextmanager
 from pathlib import Path
 from uuid import UUID
+from weakref import WeakKeyDictionary
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import (
@@ -23,6 +24,17 @@ from chronicler.core.workspace_lock import WorkspaceLock
 logger = logging.getLogger(__name__)
 
 EXPORTS_DIR = "exports"
+
+_migration_locks: WeakKeyDictionary[asyncio.AbstractEventLoop, asyncio.Lock] = WeakKeyDictionary()
+
+
+def _migration_lock() -> asyncio.Lock:
+    """
+    The one lock every migration takes, whichever workspace it is for: Alembic goes through
+    a process-global proxy, and the desktop tries a second workspace while the first is open.
+    One per event loop, since an asyncio lock cannot be shared between them.
+    """
+    return _migration_locks.setdefault(asyncio.get_running_loop(), asyncio.Lock())
 
 
 def _clear_files(directory: Path, leftover: Callable[[str], bool] = lambda name: True) -> None:
@@ -60,7 +72,6 @@ class DatabaseManager:
         # Bumped by `close_project`, so a lookup that read the row before a close cannot
         # remember what it read after it.
         self._closes: dict[str, int] = {}
-        self._migration_lock = asyncio.Lock()
         self._chronicle_locks: dict[str, asyncio.Lock] = {}
         self._write_locks: dict[str, asyncio.Lock] = {}
         self._workspace_lock = WorkspaceLock(workspace_path)
@@ -76,7 +87,7 @@ class DatabaseManager:
         try:
             (self.workspace_path / "imports").mkdir(parents=True, exist_ok=True)
             _clear_files(self.workspace_path / EXPORTS_DIR)
-            async with self._migration_lock:
+            async with _migration_lock():
                 async with self.archive_engine.begin() as conn:
                     await conn.run_sync(run_alembic_upgrade, "archive")
             await self._clear_imports()
@@ -106,8 +117,13 @@ class DatabaseManager:
             lambda name: is_staged_name(name) and name[:STAGED_ID_LENGTH] not in needed,
         )
 
+    @property
+    def imports_path(self) -> Path:
+        """Where files are staged. A pure lookup: `init_archive` makes the folder."""
+        return self.workspace_path / "imports"
+
     def get_imports_path(self) -> Path:
-        path = self.workspace_path / "imports"
+        path = self.imports_path
         path.mkdir(parents=True, exist_ok=True)
         return path
 
@@ -286,7 +302,7 @@ class DatabaseManager:
         if engine is not None:
             return engine
 
-        async with self._migration_lock:
+        async with _migration_lock():
             engine = self._project_engines.get(chronicle_id)
             if engine is not None:
                 return engine

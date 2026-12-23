@@ -5,6 +5,7 @@ import pytest
 
 from chronicler.desktop.components.sidebar import Sidebar
 from chronicler.desktop.theme import theme_colors
+from tests.chronicler.desktop.controls import text_values
 
 
 def _attach_mock_page(view):
@@ -55,3 +56,11 @@ async def test_handle_nav_click_calls_on_nav_change_with_view_id():
 
     assert sidebar.selected_view == "tasks"
     on_nav_change.assert_awaited_once_with("tasks")
+
+
+def test_a_thin_client_does_not_claim_a_local_workspace():
+    assert "Local workspace" in text_values(Sidebar(AsyncMock()).content)
+
+    remote = text_values(Sidebar(AsyncMock(), remote=True).content)
+    assert "Remote server" in remote
+    assert "Local workspace" not in remote

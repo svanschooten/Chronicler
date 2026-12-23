@@ -711,3 +711,20 @@ async def test_opening_a_workspace_deletes_staged_files_no_task_needs(tmp_path):
     assert not done.exists()
     assert not orphan.exists()
     assert set(imports.iterdir()) == {*kept.values(), accented, own}
+
+
+@pytest.mark.asyncio
+async def test_two_workspaces_can_migrate_at_once(tmp_path):
+    """The desktop tries another workspace while a task may open a chronicle in this one."""
+    current, other = DatabaseManager(tmp_path / "a"), DatabaseManager(tmp_path / "b")
+    await current.init_archive()
+
+    async def open_chronicle():
+        async with await current.get_project_session("chronicle"):
+            pass
+
+    try:
+        await asyncio.gather(open_chronicle(), other.init_archive())
+    finally:
+        await current.close_all()
+        await other.close_all()

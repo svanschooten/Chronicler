@@ -39,12 +39,14 @@ MESSAGES = {
             "title": "Workspace",
             "local": "Local workspace",
             "not_configured": "Not configured",
-            "not_configured_thin": "Not configured (thin client mode)",
+            "not_used_thin": "Not used in Thin Client mode.",
             "choose": "Choose a workspace folder",
             "changed": "Workspace set to {path}. Restart Chronicler to use it.",
         },
         "connection": {
             "title": "Connection",
+            "change": "Change",
+            "components_busy": "Wait until the components are installed or removed.",
             "remote_server": "Remote server",
             "service_layer": "Service layer",
             "local_ready": "Local desktop services are ready to connect.",
@@ -469,6 +471,20 @@ MESSAGES = {
         "next": "Continue",
         "finish": "Finish",
         "step": "Step {number} of {total}",
+        "changing": {
+            "title": "Change the connection",
+            "subtitle": "Your current setup stays as it is until the new one works.",
+            "not_moved": (
+                "Changing this does not move any chronicles. They stay on the computer where "
+                "they were made."
+            ),
+            "task_title": "A task is running",
+            "task_running": (
+                "Changing the connection stops it. It starts again when this workspace is "
+                "opened again."
+            ),
+            "switch": "Change",
+        },
         "language": {
             "title": "Choose your language",
             "description": (
@@ -520,7 +536,11 @@ MESSAGES = {
             ),
             "key_required": "An API key is required.",
         },
+        "checking": {
+            "title": "Trying the connection",
+        },
         "saving": {
+            "failed": "The configuration could not be saved: {error}",
             "title": "Setting up your workspace",
             "saved": "Configuration saved to {path}",
         },
@@ -528,12 +548,22 @@ MESSAGES = {
     "startup": {
         "failed": "Chronicler could not start",
         "hint": (
-            "Check the connection settings in your configuration file, then start Chronicler again."
+            "Check that Chronicler runs on the other computer and that both are on the same "
+            "network. Then try again."
+        ),
+        "connecting": "Connecting to {url}...",
+        "retry": "Try again",
+        "change": "Change connection",
+        "server_unreachable": "No Chronicler server answers at {url}.",
+        "server_key": "The server at {url} does not accept this API key.",
+        "server_version": (
+            "This computer runs Chronicler {client} and the server runs {server}. Both need the "
+            "same version: update the older one."
         ),
         "workspace_locked": (
             "The workspace at {path} is already open in another Chronicler window or server."
         ),
-        "workspace_locked_hint": "Close the other one, then start Chronicler again.",
+        "workspace_locked_hint": "Close the other one, then try again.",
         "workspace_lock_unavailable": (
             "Chronicler could not lock the workspace at {path}: {reason}."
         ),

@@ -4,7 +4,7 @@ import flet as ft
 import pytest
 import yaml
 
-from chronicler.core.config import CONFIG_FILE_ENV_VAR, Settings, get_settings
+from chronicler.core.config import CONFIG_FILE_ENV_VAR, Mode, Settings, get_settings
 from chronicler.core.models import ModelCheck
 from chronicler.desktop.views.settings import SettingsView
 from chronicler.i18n import set_locale
@@ -109,6 +109,35 @@ class TestSections:
         built = SettingsView(Settings(workspace_path=tmp_path))
 
         assert "Full Stack" in " ".join(_all_text(ft.Column(controls=built.controls)))
+
+    def test_the_mode_decides_when_both_connections_are_kept(self, config_file, tmp_path):
+        """Ticket 118: a server address alone used to read as Thin Client."""
+        both = {"workspace_path": tmp_path, "server_url": "http://remote:8000"}
+        shown = {}
+        for mode in (Mode.FULL_STACK, Mode.THIN_CLIENT):
+            built = SettingsView(Settings(mode=mode, **both))
+            shown[mode] = " ".join(_all_text(ft.Column(controls=built.controls)))
+
+        assert "http://remote:8000" not in shown[Mode.FULL_STACK]
+        assert "Full Stack" in shown[Mode.FULL_STACK]
+        assert str(tmp_path) not in shown[Mode.THIN_CLIENT]
+
+    @pytest.mark.asyncio
+    async def test_change_waits_for_components(self, config_file, tmp_path):
+        """An install belongs to the app that is about to be closed."""
+        changes = AsyncMock()
+        components = MagicMock(busy=True)
+        built = SettingsView(Settings(workspace_path=tmp_path), on_change_connection=changes)
+        built.components = components
+        built.show_snackbar = MagicMock()
+
+        await built._change_connection_clicked(None)
+        changes.assert_not_awaited()
+        built.show_snackbar.assert_called_once()
+
+        components.busy = False
+        await built._change_connection_clicked(None)
+        changes.assert_awaited_once()
 
 
 class TestControlsReflectSettings:

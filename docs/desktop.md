@@ -15,6 +15,24 @@ Full-stack mode is also the one case where the `WorkerManager` and the UI genuin
 share a process and event loop, so a live refresh on task completion is achievable.
 `TaskEventBus` itself does not know or care that this is desktop-only.
 
+## Changing the connection
+
+`desktop/main.py` owns this, since it replaces the whole `DesktopApp`. `change_connection`
+shows the wizard in place of the app, which stays open behind it:
+
+1. `check_connection` builds a runtime from the candidate settings, opens it and closes it
+   again. If that fails, the wizard says why, and nothing was saved or closed.
+2. The workspace that is already open is not tried: it would find its own lock.
+3. A running task is asked about. Stopping it puts it back in the queue. Pending ones need no
+   question. A recording cannot be running: its dialog is in front of everything.
+4. The settings are saved, the old app is cleaned up, and `open_app` opens the new one, as at
+   startup.
+
+**Change** refuses while a component is being installed, because the app holds the install.
+
+Every startup failure offers **Try again** and **Change connection**, so a server that is off
+does not need a restart or the configuration file.
+
 ## Colours are baked in at construction
 
 Every view reads the palette once when it is built. A theme change therefore rebuilds

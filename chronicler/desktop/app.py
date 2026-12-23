@@ -1,11 +1,11 @@
 import asyncio
 import logging
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 
 import flet as ft
 
 from chronicler.core.config import Mode
-from chronicler.core.models import Chronicle, ModelCheck
+from chronicler.core.models import Chronicle, ModelCheck, TaskStatus
 from chronicler.core.services.services import Services
 from chronicler.core.task_events import TaskCompletedEvent, TaskEventBus
 from chronicler.core.worker_wiring import build_worker_manager
@@ -23,9 +23,25 @@ from chronicler.desktop.views.transcript import TranscriptView
 logger = logging.getLogger(__name__)
 
 
+async def _stop(task: asyncio.Task | None) -> None:
+    """Cancels a background task and waits until it is really gone."""
+    if task is None or task.done():
+        return
+    task.cancel()
+    try:
+        await task
+    except (asyncio.CancelledError, Exception):
+        logger.debug("Background task stopped", exc_info=True)
+
+
 class DesktopApp:
-    def __init__(self, runtime: DesktopRuntime):
+    def __init__(
+        self,
+        runtime: DesktopRuntime,
+        on_change_connection: Callable[[], Awaitable[None]] | None = None,
+    ):
         self.state = AppState()
+        self.on_change_connection = on_change_connection
         self.runtime = runtime
         self.db_manager = runtime.db_manager
         self.file_stager = runtime.file_stager
@@ -37,6 +53,7 @@ class DesktopApp:
 
         self.worker_manager: WorkerManager | None = None
         self._worker_task: asyncio.Task | None = None
+        self._first_refresh: asyncio.Task | None = None
         self.event_bus: TaskEventBus | None = None
         self._unsubscribe_task_events: Callable[[], None] | None = None
 
@@ -60,19 +77,25 @@ class DesktopApp:
         self._apply_theme(self.runtime.settings.dark_mode)
 
         self._maybe_start_worker_manager()
-        page.run_task(self.refresh_models)
+        self._first_refresh = asyncio.create_task(self.refresh_models())
 
         page.on_disconnect = self.cleanup
         page.on_close = self.cleanup
 
         self.sidebar = Sidebar(
-            self.on_sidebar_nav_change, dark_mode=self.runtime.settings.dark_mode
+            self.on_sidebar_nav_change,
+            dark_mode=self.runtime.settings.dark_mode,
+            remote=self.db_manager is None,
         )
         self.content_area = ft.Container(expand=True, padding=30)
         self.divider = ft.VerticalDivider(width=1, thickness=1)
         self._apply_theme(self.runtime.settings.dark_mode)
+        await self.show()
 
-        page.add(
+    async def show(self) -> None:
+        """Puts the app on an empty page: at the start, or back after the setup screen."""
+        assert self.page and self.sidebar and self.divider and self.content_area
+        self.page.add(
             ft.SafeArea(
                 expand=True,
                 content=ft.Row(
@@ -122,28 +145,27 @@ class DesktopApp:
         """
         if self.worker_manager is not None:
             self.worker_manager.stop()
-        await self._stop_worker_task()
+        worker, self._worker_task = self._worker_task, None
+        await _stop(worker)
+        # A slow model listing would otherwise open a session after the databases closed.
+        first_refresh, self._first_refresh = self._first_refresh, None
+        await _stop(first_refresh)
         if self._unsubscribe_task_events is not None:
             self._unsubscribe_task_events()
 
         await self._close_view_services()
-        if self.runtime.http_client is not None:
-            await self.runtime.http_client.aclose()
-        if self.db_manager is not None:
-            await self.db_manager.close_all()
+        await self.runtime.close()
 
-    async def _stop_worker_task(self) -> None:
-        """`stop()` only asks the loop to finish its current sleep; this waits for it."""
-        task = self._worker_task
-        self._worker_task = None
-        if task is None or task.done():
-            return
-
-        task.cancel()
+    async def has_running_task(self) -> bool:
+        """Whether closing this workspace interrupts a task. A server's tasks just go on."""
+        if self.db_manager is None:
+            return False
+        services = self.runtime.new_services()
         try:
-            await task
-        except (asyncio.CancelledError, Exception):
-            logger.debug("Worker task stopped", exc_info=True)
+            tasks = await services.tasks.list_tasks()
+        finally:
+            await services.close()
+        return any(task.status is TaskStatus.WORKING for task in tasks)
 
     async def _on_task_completed(self, event: TaskCompletedEvent) -> None:
         """
@@ -310,6 +332,7 @@ class DesktopApp:
                 self.on_locale_change,
                 self.on_llm_change,
                 self.components,
+                self.on_change_connection,
             )
 
         selected = self.state.selected_chronicle

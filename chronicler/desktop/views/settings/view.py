@@ -29,6 +29,7 @@ class SettingsView(ft.Column):
         on_locale_change: Callable[[str], Awaitable[None]] | None = None,
         on_llm_change: Callable[[], Awaitable[ModelCheck]] | None = None,
         components: ComponentInstalls | None = None,
+        on_change_connection: Callable[[], Awaitable[None]] | None = None,
     ):
         self.settings = settings
         self.editor = SettingsEditor(settings)
@@ -36,6 +37,8 @@ class SettingsView(ft.Column):
         self.on_locale_change = on_locale_change
         self.on_llm_change = on_llm_change
         self.components = components
+        self.on_change_connection = on_change_connection
+        self._changing_connection = False
         self.colors = theme_colors(settings.dark_mode)
         self.file_picker: ft.FilePicker | None = None
         self.llm_status = ft.Text("", size=12, color=self.colors.muted)
@@ -96,10 +99,17 @@ class SettingsView(ft.Column):
         ]
 
     def _workspace(self) -> list[ft.Control]:
+        if self.is_thin_client:
+            return [
+                self._heading("settings.workspace.title"),
+                self.setting_card(
+                    t("settings.workspace.local"),
+                    t("settings.workspace.not_used_thin"),
+                    ft.Container(),
+                ),
+            ]
         if self.settings.workspace_path:
             description = str(self.settings.workspace_path)
-        elif self.settings.server_url:
-            description = t("settings.workspace.not_configured_thin")
         else:
             description = t("settings.workspace.not_configured")
 
@@ -120,9 +130,9 @@ class SettingsView(ft.Column):
         ]
 
     def _connection(self) -> list[ft.Control]:
-        if self.settings.server_url:
+        if self.is_thin_client:
             title = t("settings.connection.remote_server")
-            description = self.settings.server_url
+            description = self.settings.server_url or ""
             badge = t("settings.connection.thin_client")
         else:
             title = t("settings.connection.service_layer")
@@ -134,7 +144,18 @@ class SettingsView(ft.Column):
             self.setting_card(
                 title,
                 description,
-                ft.Text(badge, weight=ft.FontWeight.BOLD, color=self.colors.accent),
+                ft.Row(
+                    [
+                        ft.Text(badge, weight=ft.FontWeight.BOLD, color=self.colors.accent),
+                        ft.OutlinedButton(
+                            t("settings.connection.change"),
+                            on_click=self._change_connection_clicked,
+                            visible=self.on_change_connection is not None,
+                        ),
+                    ],
+                    spacing=16,
+                    tight=True,
+                ),
             ),
         ]
         if self.is_thin_client:
@@ -384,6 +405,18 @@ class SettingsView(ft.Column):
         )
 
     # -- handlers -------------------------------------------------------------
+
+    async def _change_connection_clicked(self, _event):
+        if self.on_change_connection is None or self._changing_connection:
+            return
+        if self.components is not None and self.components.busy:
+            self.show_snackbar(t("settings.connection.components_busy"))
+            return
+        self._changing_connection = True
+        try:
+            await self.on_change_connection()
+        finally:
+            self._changing_connection = False
 
     async def _value_changed(self, e):
         """

@@ -80,7 +80,19 @@ and the Settings page cannot disagree:
 | ------ | ------- |
 | `effective_mode` | The stored mode. Without one: thin client when there is a server URL and no workspace, else full stack |
 | `desktop_mode` | `effective_mode`, with `server` read as full stack: a server's configuration opens its workspace locally |
-| `validate_for_mode(mode)` | Whether the settings are complete for that mode: a workspace for full stack, a server URL and API key for thin client, a workspace and API key for server |
+| `validate_for_mode(mode)` | Whether the settings are complete for that mode: a workspace for full stack, a server URL and its key for thin client, a workspace and API key for server |
+
+### Two keys
+
+`api_key` is the key this computer asks of others. `server_api_key` is the key of the server a
+thin client connects to. Up to 1.2.6 there was only `api_key`, for both, so switching modes
+would have lost one of them. Loading a thin client's older file moves its `api_key` to
+`server_api_key` and leaves `api_key` empty: it was never this computer's own. A file that has
+a `server_api_key` entry, even an empty one, is not an older one, so every save writes it.
+
+A thin client sends `Settings.key_for_server`: `server_api_key`, or `api_key` when that is
+empty, because `CHRONICLER_API_KEY` used to be the way to give it one. While that variable is
+set, the old key in a thin client's file is not moved: it would win over the variable.
 
 The command line takes `desktop` or `server`. `desktop` runs in `desktop_mode`.
 
@@ -146,10 +158,17 @@ language is no longer asked on the server; set `ui.locale` in the file if it sho
 
 ### The desktop wizard
 
+It has a second use: **Change** under Settings > Connection opens it with `changing=True`. It
+then starts at the mode, can be cancelled, and leaves the language and `api_key` alone. What
+belongs to the mode that is not chosen is always kept, so switching back needs no typing.
+
+What is entered is tried before it is saved, by the `check` it is given. See
+[desktop.md](desktop.md#changing-the-connection).
+
 It renders as page content rather than a dialog: until setup finishes it *is* the whole
 screen, and a dialog would only add sizing and scroll constraints to work around.
 
-`run()` returns an `asyncio.Future` that the final step resolves, so `desktop.main.start()`
+`run()` waits for an `asyncio.Future` that the final step resolves, so `desktop.main.start()`
 can `await` it and treat the return as "config now exists" before building the runtime —
 the same await-a-choice pattern `desktop/dialogs.py` uses.
 

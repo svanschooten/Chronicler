@@ -13,7 +13,9 @@ class Sidebar(ft.Container):
         on_nav_change: Callable[[str], Awaitable[None]],
         initial_view: str = "archive",
         dark_mode: bool = True,
+        remote: bool = False,
     ):
+        self.remote = remote
         self.on_nav_change = on_nav_change
         self.selected_view = initial_view
         self.colors = theme_colors(dark_mode)
@@ -88,8 +90,18 @@ class Sidebar(ft.Container):
                 ft.Divider(height=1, thickness=1, color=self.colors.border),
                 ft.Row(
                     controls=[
-                        ft.Icon(ft.Icons.FOLDER_OPEN, color=self.colors.muted, size=16),
-                        ft.Text(t("settings.workspace.local"), size=12, color=self.colors.muted),
+                        ft.Icon(
+                            ft.Icons.CLOUD_OUTLINED if self.remote else ft.Icons.FOLDER_OPEN,
+                            color=self.colors.muted,
+                            size=16,
+                        ),
+                        ft.Text(
+                            t("settings.connection.remote_server")
+                            if self.remote
+                            else t("settings.workspace.local"),
+                            size=12,
+                            color=self.colors.muted,
+                        ),
                     ],
                     spacing=8,
                 ),

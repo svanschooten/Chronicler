@@ -45,6 +45,14 @@ is fine on a network you trust. Anywhere else, bind it to loopback with
 3. Enter the Server URL (e.g., `http://192.168.1.10:8000`).
 4. Enter the API key from the server. It must match the server's key, so it cannot be generated here — both fields are required.
 
+### Switching between Full Stack and Thin Client
+
+1. Open **Settings** and click **Change** under **Connection**.
+2. Pick the other mode. What you filled in before is still there.
+3. Click **Finish**. Chronicler tries the new connection first, and keeps the old one if it does not work.
+
+Your chronicles are not moved: they stay on the computer where they were made. If the server cannot be reached when Chronicler starts, use **Try again** or **Change connection** on that screen.
+
 ---
 
 ## Configuration File Locations
@@ -91,10 +99,13 @@ take precedence over the config file.
 workspace_path: /home/user/ChroniclerWorkspace
 api_key: some-secret-key
 server_url: null
+server_api_key: null
 app_name: Chronicler
 mode: full_stack
 dark_mode: true
 ```
+
+`api_key` is the key this computer asks of others; `server_api_key` is the key of the server in `server_url`.
 
 `mode` is one of `full_stack`, `thin_client` or `server`, and is written by the wizard or by server setup.
 The older spellings `desktop:full_stack` and `desktop:thin_client` still load. A config saved before `mode` existed still works — the
