@@ -31,7 +31,8 @@ is nothing to click, also when the other computer is only switched off.
 5. Keep what belongs to the other mode, so switching back needs no typing. The wizard now
    clears the workspace folder or the server address. `api_key` is one field for two things:
    the key this computer hands out and the key of the server it connects to. Give the second
-   its own field, and read the old one for existing configurations.
+   its own field. For an existing thin client, move the old key there and empty `api_key`:
+   it is the other server's key, and 119 would otherwise show it as this computer's own.
 6. Settings decides what to show by whether there is a server address. With both kept it has
    to look at the mode.
 7. When a task or a recording is running, ask first. A task goes back in the queue and runs
