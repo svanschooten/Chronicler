@@ -69,7 +69,7 @@ MESSAGES = {
             "no_speech_threshold": "Stilleschwelle",
             "no_speech_threshold_description": (
                 "Wie sicher das Modell sein muss, dass ein Abschnitt Stille ist, bevor er "
-                "verworfen wird. Erhöhen Sie den Wert bei erfundenen Sätzen."
+                "verworfen wird. Senken Sie den Wert bei erfundenen Sätzen."
             ),
             "normalize_first": "Audio vor der Transkription normalisieren",
             "normalize_first_description": (
@@ -116,17 +116,19 @@ MESSAGES = {
             "title": "Bereinigung",
             "hallucination_phrases": "Halluzinierte Phrasen",
             "hallucination_phrases_description": (
-                "Eine pro Zeile. Passende Zeilen werden als Modellartefakt entfernt."
+                "Whisper erfindet sie bei Stille, etwa den Abspann der untertitelten Videos, "
+                "mit denen es trainiert wurde. Eine pro Zeile. Die Bereinigung entfernt eine "
+                "Zeile, in der sonst nichts steht."
             ),
             "hallucination_match": "Phrasenvergleich",
             "hallucination_match_description": (
                 "Wie Phrasen verglichen werden: normalized ignoriert Groß- und Kleinschreibung "
-                "sowie Satzzeichen."
+                "sowie Satzzeichen, regex liest selbst hinzugefügte Phrasen als Muster."
             ),
             "repetition_window": "Wiederholungsfenster (Sekunden)",
             "repetition_window_description": (
-                "Wiederholt eine Sprecherin dieselbe Zeile in diesem Fenster, gilt das als "
-                "Schleife."
+                "Eine Zeile entfällt, wenn sie in diesem Fenster die vorige Zeile derselben "
+                "Person wiederholt."
             ),
             "strip_patterns": "Entfernungsmuster",
             "strip_patterns_description": (

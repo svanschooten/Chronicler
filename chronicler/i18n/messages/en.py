@@ -67,7 +67,7 @@ MESSAGES = {
             "no_speech_threshold": "Silence threshold",
             "no_speech_threshold_description": (
                 "How confident the model must be that a segment is silence before it is "
-                "discarded. Raise it if you see invented phrases in quiet passages."
+                "discarded. Lower it if you see invented phrases in quiet passages."
             ),
             "normalize_first": "Normalize audio before transcribing",
             "normalize_first_description": (
@@ -112,15 +112,18 @@ MESSAGES = {
             "title": "Cleaning",
             "hallucination_phrases": "Hallucinated phrases",
             "hallucination_phrases_description": (
-                "One per line. Lines matching any of these are dropped as model artifacts."
+                "Whisper makes these up during silence, such as credits from the subtitled "
+                "videos it learned from. One per line. Cleaning drops a line that says "
+                "nothing else."
             ),
             "hallucination_match": "Phrase matching",
             "hallucination_match_description": (
-                "How phrases are compared: normalized ignores case and punctuation."
+                "How phrases are compared: normalized ignores case and punctuation, and "
+                "regex reads the phrases you added as patterns."
             ),
             "repetition_window": "Repeat window (seconds)",
             "repetition_window_description": (
-                "A speaker repeating the same line inside this window is treated as a loop."
+                "A speaker's line is dropped when it repeats their previous one inside this window."
             ),
             "strip_patterns": "Strip patterns",
             "strip_patterns_description": (

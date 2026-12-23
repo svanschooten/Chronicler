@@ -5,7 +5,11 @@ from abc import ABC, abstractmethod
 
 import regex
 
-from chronicler.core.config_sections import CleaningSettings, HallucinationMatch
+from chronicler.core.config_sections import (
+    DEFAULT_HALLUCINATION_PHRASES,
+    CleaningSettings,
+    HallucinationMatch,
+)
 from chronicler.core.models import TranscriptLine
 from chronicler.core.processing.regex_guard import compile_pattern, run_timed, time_limit
 
@@ -67,18 +71,24 @@ class DropEmpty(CleaningRule):
 
 
 class DropHallucinations(CleaningRule):
-    """Removes lines matching a phrase the model is known to invent during silence."""
+    """
+    Removes lines matching a phrase the model is known to invent during silence. The default
+    phrases are never read as patterns: `.` and `...` would match every short line.
+    """
 
     def __init__(self, phrases: list[str], match: HallucinationMatch):
         self._match = match
         self._phrases = phrases
         self._exact = set(phrases)
-        self._normalized = {normalize_for_comparison(phrase) for phrase in phrases}
-        self._regexes = (
-            [compile_pattern(phrase, regex.IGNORECASE) for phrase in phrases]
+        patterns = (
+            [phrase for phrase in phrases if phrase not in DEFAULT_HALLUCINATION_PHRASES]
             if match == "regex"
             else []
         )
+        self._regexes = [compile_pattern(pattern, regex.IGNORECASE) for pattern in patterns]
+        self._normalized = {
+            normalize_for_comparison(phrase) for phrase in phrases if phrase not in patterns
+        }
 
     def apply(self, lines: list[TranscriptLine]) -> list[TranscriptLine]:
         if not self._phrases:
@@ -88,11 +98,9 @@ class DropHallucinations(CleaningRule):
     def _is_hallucination(self, text: str) -> bool:
         if self._match == "exact":
             return text in self._exact
-        if self._match == "regex":
-            return any(
-                run_timed(pattern, pattern.fullmatch, text.strip()) for pattern in self._regexes
-            )
-        return normalize_for_comparison(text) in self._normalized
+        return normalize_for_comparison(text) in self._normalized or any(
+            run_timed(pattern, pattern.fullmatch, text.strip()) for pattern in self._regexes
+        )
 
 
 class DropShortLines(CleaningRule):
@@ -128,7 +136,10 @@ class DropDuplicateSegments(CleaningRule):
 
 
 class DropRepeats(CleaningRule):
-    """Removes a line repeating that speaker's previous line within the time window."""
+    """
+    Removes a line repeating that speaker's previous line within the time window, counted
+    from the copy that was kept. The same words after something else are a new answer.
+    """
 
     def __init__(self, window_seconds: float):
         self._window = window_seconds
@@ -136,14 +147,14 @@ class DropRepeats(CleaningRule):
     def apply(self, lines: list[TranscriptLine]) -> list[TranscriptLine]:
         if self._window <= 0:
             return list(lines)
-        last_kept: dict[tuple[str | None, str], float] = {}
+        previous: dict[str | None, tuple[str, float]] = {}
         result = []
         for line in lines:
-            key = (line.speaker_name, normalize_for_comparison(line.text))
-            previous = last_kept.get(key)
-            if previous is not None and line.start_time - previous <= self._window:
+            text = normalize_for_comparison(line.text)
+            last_text, kept_at = previous.get(line.speaker_name, (None, 0.0))
+            if text == last_text and line.start_time - kept_at <= self._window:
                 continue
-            last_kept[key] = line.start_time
+            previous[line.speaker_name] = (text, line.start_time)
             result.append(line)
         return result
 

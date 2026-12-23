@@ -13,7 +13,7 @@ configuration at all.
 ## Cleaning asks first and keeps a copy
 
 Cleaning drops and merges lines, and the text it removes cannot be regenerated. On the
-example transcript, 1,686 turns became 1,242. So:
+example transcript, 1,686 turns became 1,468. So:
 
 * `ChronicleOperations.clean`, behind both the archive card and the chronicle view, asks
   for confirmation before queueing the task.
@@ -47,7 +47,7 @@ has to happen last so it merges only lines that survived.
 | 4 | `DropHallucinations` | `drop_hallucinations`, `hallucination_phrases`, `hallucination_match` | Phrases the model invents over silence |
 | 5 | `DropShortLines` | `min_characters` | Fragments too short to carry meaning |
 | 6 | `DropDuplicateSegments` | `drop_duplicate_segments` | The same segment emitted twice at the same time |
-| 7 | `DropRepeats` | `drop_repeats`, `repetition_window_seconds` | The model looping on silence |
+| 7 | `DropRepeats` | `drop_repeats`, `repetition_window_seconds` | The model looping on silence: a line that repeats the same speaker's previous one |
 | 8 | `MergeSameSpeaker` | `merge_same_speaker` | One speaker's consecutive turns split across segments. Never joins lines from different tracks |
 
 Rules 3 and 5 always run; setting `min_characters` to `0` makes rule 5 a passthrough.
@@ -62,7 +62,8 @@ Rules 3 and 5 always run; setting `min_characters` to `0` makes rule 5 a passthr
   and nothing near it.
 * **`regex`** — each phrase is a pattern, matched case-insensitively with `fullmatch`
   against the stripped line. `Full`match, not `search`, so `Ondertiteling door.*` drops
-  a line that *is* that phrase rather than any line containing it.
+  a line that *is* that phrase rather than any line containing it. The default phrases are
+  still compared as `normalized`: as patterns, `.` and `...` would drop "Yes" and "No.".
 
 Regex phrases and `strip_patterns` both go through
 [the ReDoS guard](security.md#regex-safety) at configuration-validation time, so a
@@ -79,6 +80,12 @@ you can see and delete an invention, but you cannot see an omission.
 
 The repeat rule covers the loop case anyway, which is what makes this affordable. See
 the measurement below.
+
+The repeat rule only looks at the speaker's previous line. It used to look at everything they
+said in the window, which deleted a second "Yes." to another question (115). For an import
+without timestamps the window counts lines, not seconds, which made that worse. On the example
+transcript this keeps 144 more lines: 47 "Yeah", and also 73 "Thank you", most of them
+invented. Lines that stay by mistake can be deleted; lines that are gone cannot be seen.
 
 ## Changing the language
 
@@ -107,7 +114,7 @@ back to defaults.
 
 ## Measured against real data
 
-Run over `50.transcript.txt`, a genuine 2,816-turn D&D session from the v0 prototype:
+Measured before 115, when the repeat rule dropped more. Run over `50.transcript.txt`, a genuine 2,816-turn D&D session from the v0 prototype:
 
 | Stage | Turns |
 | ----- | ----- |

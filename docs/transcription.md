@@ -18,6 +18,10 @@ explicit task payload  →  settings.transcription  →  the field's own default
 | `device` | `transcription.device` | `cpu` |
 | `compute_type` | `transcription.compute_type` | `int8` |
 
+A segment is dropped as silence when the model's no-speech probability is **above**
+`no_speech_threshold` and it was not sure of the words either. So a lower value drops more,
+and helps against invented phrases.
+
 ## Language
 
 Previously `model.transcribe()` was called with no language at all, so Whisper

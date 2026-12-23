@@ -400,3 +400,9 @@ applying to SignPath needs 108 and 109.
 - [x] [113-S22 A release takes 13 minutes, half of it waiting](113-S22_faster_releases.md) · low · XS
 
 - [x] [114-L23 Full screen in the reader enlarges the app, not the reader](114-L23_reader_full_screen.md) · low · XS
+
+- [x] [115-H9 Clean deletes answers that were given twice](115-H9_clean_deletes_answers.md) · high · XS
+
+- [x] [116-L24 The advice on the silence threshold is backwards](116-L24_silence_threshold_advice.md) · low · XS
+
+- [x] [117-M20 Regex matching reads the default phrases as patterns](117-M20_regex_default_phrases.md) · medium · XS
