@@ -81,6 +81,10 @@ MESSAGES = {
             "new_key_confirm": (
                 "Every connected computer loses its connection until you enter the new key there."
             ),
+            "key_is_fixed": (
+                "This key comes from CHRONICLER_API_KEY. Change it there, then start Chronicler "
+                "again."
+            ),
             "copy": "Copy",
             "copied": "Copied",
             "copy_failed": "Could not copy: {error}",

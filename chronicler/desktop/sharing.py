@@ -159,15 +159,27 @@ class WorkspaceSharing:
         Saves the port and a key when there are none yet. A saved port that is taken now is
         kept: it is the one other computers have, and it may be free again next time.
         """
-        changed = False
+        before = self.settings.server.share_port, self.settings.api_key
         if self.settings.server.share_port is None:
             self.settings.server.share_port = port
-            changed = True
         if not self.settings.api_key:
             self.settings.api_key = secrets.token_urlsafe(32)
-            changed = True
-        if changed:
+        if before == (self.settings.server.share_port, self.settings.api_key):
+            return
+        try:
             self.settings.save()
+        except BaseException:
+            # Left in place, the next try would find nothing to save and share a key that is
+            # gone after a restart.
+            self.settings.server.share_port, self.settings.api_key = before
+            raise
+
+    async def refresh_addresses(self) -> None:
+        """Looks the addresses up again: a laptop may be on another network by now."""
+        found = await asyncio.to_thread(local_addresses)
+        if self.running and found != self.addresses:
+            self.addresses = found
+            self._changed()
 
     def _ended(self, task: asyncio.Task[None]) -> None:
         if not task.cancelled() and task.exception() is not None:
@@ -186,8 +198,18 @@ class WorkspaceSharing:
             await asyncio.wait({task})
             logger.info("Stopped sharing the workspace")
 
+    @property
+    def key_is_fixed(self) -> bool:
+        """Whether the environment sets the key: a new one would be undone at the next start."""
+        return self.settings.is_from_environment("api_key")
+
     def new_key(self) -> None:
-        """Replaces the key at once, so every other computer has to enter the new one."""
+        """
+        Replaces the key at once, so every other computer has to enter the new one. Raises
+        SharingError when `key_is_fixed`.
+        """
+        if self.key_is_fixed:
+            raise SharingError("CHRONICLER_API_KEY sets the key")
         old = self.settings.api_key
         self.settings.api_key = secrets.token_urlsafe(32)
         try:

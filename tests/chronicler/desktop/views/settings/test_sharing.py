@@ -18,6 +18,7 @@ from tests.chronicler.desktop.controls import find_controls, text_values
 def shared():
     state = MagicMock(running=False, addresses=["192.168.1.10"], address="192.168.1.10")
     state.settings = Settings(api_key="the-key")
+    state.key_is_fixed = False
     state.url_for = lambda address: f"http://{address}:8000"
 
     async def start():
@@ -143,6 +144,30 @@ async def test_a_new_key_is_asked_about(make_card, shared, monkeypatch, sure):
     await make_card()._new_key_clicked(None)
 
     assert shared.new_key.call_count == sure
+
+
+@pytest.mark.asyncio
+async def test_a_key_from_the_environment_is_explained(make_card, shared, monkeypatch):
+    asked = AsyncMock()
+    monkeypatch.setattr(sharing, "confirm", asked)
+    shared.running = shared.key_is_fixed = True
+    card = make_card()
+
+    await card._new_key_clicked(None)
+
+    asked.assert_not_awaited()
+    shared.new_key.assert_not_called()
+    assert "CHRONICLER_API_KEY" in card.notify.call_args[0][0]
+
+
+@pytest.mark.parametrize("running", [True, False])
+def test_opening_the_page_looks_the_addresses_up_again(make_card, shared, running):
+    shared.running = running
+    card = make_card()
+    card.did_mount()
+
+    looked_up = [call.args[0] for call in card.page.run_task.call_args_list]
+    assert looked_up == ([shared.refresh_addresses] if running else [])
 
 
 def test_the_settings_page_shows_it_only_with_a_workspace(shared, tmp_path):

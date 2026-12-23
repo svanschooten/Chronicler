@@ -4,6 +4,7 @@ import asyncio
 import signal
 import socket
 from contextlib import closing
+from unittest.mock import MagicMock
 
 import httpx
 import pytest
@@ -146,6 +147,50 @@ async def test_a_key_that_cannot_be_saved_does_not_change(sharing, monkeypatch):
 
     assert sharing.settings.api_key == old
     await connect(sharing.port, old)
+
+
+@pytest.mark.asyncio
+async def test_a_first_key_that_cannot_be_saved_is_not_shared_later(sharing, monkeypatch):
+    with monkeypatch.context() as patch:
+        patch.setattr(Settings, "save", MagicMock(side_effect=PermissionError("in use")))
+        with pytest.raises(PermissionError):
+            await sharing.start()
+    assert (sharing.settings.api_key, sharing.settings.server.share_port) == (None, None)
+
+    await sharing.start()
+    assert Settings().api_key == sharing.settings.api_key is not None
+    assert Settings().server.share_port == sharing.port
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("dotenv", [False, True])
+async def test_a_key_from_the_environment_is_not_replaced(sharing, monkeypatch, tmp_path, dotenv):
+    if dotenv:
+        (tmp_path / ".env").write_text("CHRONICLER_API_KEY=fixed")
+        monkeypatch.chdir(tmp_path)
+    else:
+        monkeypatch.setenv("CHRONICLER_API_KEY", "fixed")
+    sharing.settings.api_key = "fixed"
+
+    with pytest.raises(SharingError):
+        sharing.new_key()
+    assert sharing.settings.api_key == "fixed"
+
+
+@pytest.mark.asyncio
+async def test_another_network_shows_its_own_address(sharing, monkeypatch):
+    monkeypatch.setattr(sharing_module, "local_addresses", lambda: ["192.168.1.10"])
+    await sharing.start()
+    changes = MagicMock()
+    sharing.listen(changes)
+    await sharing.refresh_addresses()
+    changes.assert_not_called()
+
+    monkeypatch.setattr(sharing_module, "local_addresses", lambda: ["10.0.0.7"])
+    await sharing.refresh_addresses()
+
+    assert sharing.address == "10.0.0.7"
+    changes.assert_called_once()
 
 
 @pytest.mark.asyncio

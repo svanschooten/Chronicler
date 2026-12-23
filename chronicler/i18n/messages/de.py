@@ -84,6 +84,10 @@ MESSAGES = {
                 "Jeder verbundene Computer verliert die Verbindung, bis du dort den neuen "
                 "Schlüssel eingibst."
             ),
+            "key_is_fixed": (
+                "Dieser Schlüssel kommt aus CHRONICLER_API_KEY. Ändere ihn dort und starte "
+                "Chronicler dann erneut."
+            ),
             "copy": "Kopieren",
             "copied": "Kopiert",
             "copy_failed": "Kopieren fehlgeschlagen: {error}",
