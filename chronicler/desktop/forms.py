@@ -6,6 +6,7 @@ transcript import.
 import flet as ft
 
 from chronicler.core.models import Chronicle
+from chronicler.core.processing.importers import DEFAULT_PATTERN
 from chronicler.desktop.imports import TranscriptImportOptions
 from chronicler.desktop.widgets import add_once, remove_exact
 from chronicler.i18n import t
@@ -118,7 +119,7 @@ class TranscriptImportForm(OverlayForm):
     def __init__(self, on_cancel, on_import):
         self.regex_field = ft.TextField(
             label=t("forms.regex"),
-            value=r"^([A-Za-z0-9 _]+)\s*:(.*)$",
+            value=DEFAULT_PATTERN,
             hint_text=t("forms.regex_hint"),
         )
         self.speaker_group_field = ft.TextField(label=t("forms.speaker_group"), value="1")
