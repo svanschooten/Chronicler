@@ -195,6 +195,23 @@ the GUI variant - the source is built here anyway, so a one-line patch beats a f
 Linux needs only the console variant: there is no console window to hide, and the GUI mode
 would detach `chronicler server` from the terminal that started it.
 
+## Icon and version info
+
+PyApp has no option for either, so `build.py` writes a resource script on Windows, compiles
+it with `rc.exe` and hands the result to the linker:
+`cargo rustc --release -- -C link-arg=<chronicler.res>`. Both variants get the icon and a
+`VERSIONINFO` block with the product name and the version, without changing PyApp's source
+or `Cargo.lock`. `rc.exe` comes with the Windows SDK; it is looked for on PATH, then in the
+newest SDK under `Windows Kits\10\bin`. `smoke.py --subsystems` fails on an executable
+without an icon or version info.
+
+The icon is `chronicler/desktop/assets/icon.ico`, made from `assets/icon.png` at 16, 24, 32,
+48, 64, 128 and 256 pixels. The wheel ships it, and `desktop.main.start()` gives it to the
+window on Windows; without that the window and the taskbar show the icon of the Flet client.
+The taskbar may still show Flet's for a moment at startup.
+
+Explorer caches icons: rename a new build, or look at it in a new folder.
+
 ## The desktop has no console
 
 `pythonw.exe` has no `sys.stdin`, `sys.stdout` or `sys.stderr`, and a Linux binary started
@@ -259,7 +276,8 @@ uv run --no-project --python 3.12 --with zstandard python scripts/runtime/build.
 uv run --no-project --python 3.12 python scripts/runtime/smoke.py dist/runtime/Chronicler-console
 ```
 
-Needs `uv` and `cargo` on PATH, and has to run on the platform it builds for.
+Needs `uv` and `cargo` on PATH, on Windows also the Windows SDK, and has to run on the
+platform it builds for.
 `smoke.py` launches the binary, checks it found its Flet client, installs every component
 and transcribes a pinned 16-second sample with the tiny Whisper model. It then starts
 `server` on a free port, with a throwaway config and workspace, and waits for
@@ -315,5 +333,7 @@ and goes stale the moment you bump it.
 `tests/scripts/runtime/` covers lock parsing and rendering, the staleness check, the
 committed locks themselves (every requirement hashed, no component repeating the base, the
 locked `flet-desktop` matching the shipped client, no `llama-cpp-python`), the pins, the
-PE subsystem reader, and the smoke test's server step run against a source install.
+PE subsystem and resource readers, the Windows resource script, and the smoke test's server
+step run against a source install. The launcher build tests use real cargo; on Windows they
+also check that the built executable got its icon and version info.
 `tests/chronicler/core/test_extras.py` and `tests/chronicler/desktop/test_main.py` cover the embedded-runtime behaviour in the app.

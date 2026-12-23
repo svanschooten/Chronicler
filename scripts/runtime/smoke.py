@@ -32,6 +32,8 @@ from scripts.runtime.pins import COMPONENTS, SMOKE_AUDIO  # noqa: E402
 
 SUBSYSTEMS = {2: "GUI", 3: "console"}
 SERVER_START_TIMEOUT = 90.0
+# The resource types of an icon and of version info.
+NEEDED_RESOURCES = {14: "icon", 16: "version info"}
 
 
 def pe_subsystem(executable: Path) -> str:
@@ -40,6 +42,37 @@ def pe_subsystem(executable: Path) -> str:
     offset = struct.unpack_from("<I", header, 0x3C)[0]
     value = struct.unpack_from("<H", header, offset + 24 + 68)[0]
     return SUBSYSTEMS.get(value, f"subsystem {value}")
+
+
+def pe_resource_types(executable: Path) -> set[int]:
+    """The numbered resource types at the top of an executable's resource directory."""
+    data = executable.read_bytes()
+    coff = struct.unpack_from("<I", data, 0x3C)[0] + 4
+    (sections,) = struct.unpack_from("<H", data, coff + 2)
+    (optional_size,) = struct.unpack_from("<H", data, coff + 16)
+    optional = coff + 20
+    # The data directories start at 112 in a 64-bit (PE32+) header; resources are the third.
+    (address,) = struct.unpack_from("<I", data, optional + 112 + 2 * 8)
+    if not address:
+        return set()
+    for index in range(sections):
+        section = optional + optional_size + 40 * index
+        size, start, _, raw = struct.unpack_from("<IIII", data, section + 8)
+        if start <= address < start + size:
+            root = raw + address - start
+            # Named entries come first, then those with a number.
+            named, numbered = struct.unpack_from("<HH", data, root + 12)
+            entries = range(named, named + numbered)
+            return {struct.unpack_from("<I", data, root + 16 + 8 * entry)[0] for entry in entries}
+    return set()
+
+
+def check_resources(executable: Path) -> None:
+    """Fails for an executable that Windows would show without an icon or version."""
+    found = pe_resource_types(executable)
+    missing = [f"no {name}" for kind, name in NEEDED_RESOURCES.items() if kind not in found]
+    if missing:
+        raise SystemExit(f"{executable.name} has {' and '.join(missing)}")
 
 
 def step(title: str) -> None:
@@ -171,13 +204,19 @@ def ping_server(command: list[str], timeout: float = SERVER_START_TIMEOUT) -> No
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[1])
     parser.add_argument("binary", type=Path, nargs="?")
-    parser.add_argument("--subsystems", type=Path, metavar="DIR", help="report .exe subsystems")
+    parser.add_argument(
+        "--subsystems",
+        type=Path,
+        metavar="DIR",
+        help="report .exe subsystems, and fail on a missing icon or version info",
+    )
     parser.add_argument("--cache", type=Path, default=REPO_ROOT / "build" / "runtime" / "cache")
     args = parser.parse_args()
 
     if args.subsystems:
         for executable in sorted(args.subsystems.glob("*.exe")):
             print(f"{executable.name}: {pe_subsystem(executable)}")
+            check_resources(executable)
     if args.binary:
         smoke(args.binary.resolve(), args.cache)
 

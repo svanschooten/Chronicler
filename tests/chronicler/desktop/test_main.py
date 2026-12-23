@@ -1,6 +1,7 @@
 """Desktop startup: setup wizard, then services, then the app - all in one Flet session."""
 
 import errno
+from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -287,3 +288,39 @@ def test_the_embedded_runtime_leaves_a_client_chosen_by_hand_alone(tmp_path, mon
     desktop_main.use_bundled_flet_client()
 
     assert desktop_main.os.environ["FLET_VIEW_PATH"] == "/somewhere/else"
+
+
+# -- the window icon ----------------------------------------------------------
+
+
+async def started_on(platform: str, page, monkeypatch, tmp_path) -> None:
+    settings = Settings(workspace_path=tmp_path, mode=Mode.FULL_STACK)
+    stub_app(monkeypatch)
+    monkeypatch.setattr(desktop_main.sys, "platform", platform)
+    monkeypatch.setattr(desktop_main, "get_settings", lambda: settings)
+    monkeypatch.setattr(
+        desktop_main, "build_runtime", lambda s: runtime_for(s, db_manager=AsyncMock())
+    )
+    await desktop_main.start(page)
+
+
+@pytest.mark.asyncio
+async def test_the_window_gets_the_shipped_icon_on_windows(page, monkeypatch, tmp_path):
+    """Ticket 108: without it the window and the taskbar show Flet's."""
+    await started_on("win32", page, monkeypatch, tmp_path)
+
+    icon = Path(page.window.icon)
+    assert icon.is_absolute() and icon.is_file()
+    assert icon.name == "icon.ico"
+    # Nothing else in this startup updates the page: the wizard is skipped and the app stubbed.
+    page.update.assert_called_once_with()
+
+
+@pytest.mark.asyncio
+async def test_other_platforms_are_given_no_window_icon(page, monkeypatch, tmp_path):
+    page.window.icon = None
+
+    await started_on("linux", page, monkeypatch, tmp_path)
+
+    assert page.window.icon is None
+    page.update.assert_not_called()

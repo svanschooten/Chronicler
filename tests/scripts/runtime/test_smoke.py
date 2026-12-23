@@ -9,8 +9,10 @@ configuration is never read. The module is marked `real_home`, so the autouse
 dependencies from the child process.
 """
 
+import struct
 import sys
 import time
+from pathlib import Path
 
 import pytest
 
@@ -74,3 +76,67 @@ def test_an_answer_that_is_not_json_is_reported_as_it_is(monkeypatch):
     monkeypatch.setattr(smoke.urllib.request, "build_opener", lambda *_: Opener())
 
     assert smoke.ping(1, "key") == "<html>proxy error</html>"
+
+
+# -- Windows resources (ticket 108) -------------------------------------------
+
+ICON_GROUP, VERSION_INFO = 14, 16
+
+
+def pe_file(path: Path, *types: int) -> Path:
+    """A 64-bit PE header with one section: a resource directory that lists these types."""
+    optional_size = 240
+    data = bytearray(0x600)
+    struct.pack_into("<I", data, 0x3C, 0x80)
+    data[0x80:0x84] = b"PE\0\0"
+    struct.pack_into("<HH", data, 0x80 + 6, 1, 0)
+    struct.pack_into("<H", data, 0x80 + 20, optional_size)
+    optional = 0x80 + 24
+    struct.pack_into("<H", data, optional, 0x20B)
+    struct.pack_into("<H", data, optional + 68, 3)
+    if types:
+        directory = optional + 112 + 2 * 8
+        struct.pack_into("<II", data, directory, 0x2010, 0x100)
+    section = optional + optional_size
+    data[section : section + 8] = b".rsrc\0\0\0"
+    struct.pack_into("<IIII", data, section + 8, 0x200, 0x2000, 0x200, 0x400)
+    # Not at the start of the section, and after one named type, as in a real file.
+    root = 0x410
+    struct.pack_into("<HH", data, root + 12, 1, len(types))
+    struct.pack_into("<II", data, root + 16, 0x80000000, 0x80000000)
+    for index, kind in enumerate(types):
+        struct.pack_into("<II", data, root + 24 + 8 * index, kind, 0x80000000)
+    path.write_bytes(bytes(data))
+    return path
+
+
+def test_an_executable_with_icon_and_version_passes(tmp_path):
+    executable = pe_file(tmp_path / "a.exe", 3, ICON_GROUP, VERSION_INFO)
+
+    smoke.check_resources(executable)
+
+
+@pytest.mark.parametrize(
+    "types, missing",
+    [
+        ((), "no icon and no version info"),
+        ((VERSION_INFO,), "no icon$"),
+        ((ICON_GROUP,), "no version info$"),
+    ],
+)
+def test_an_executable_without_them_fails(tmp_path, types, missing):
+    """Ticket 108: a build could lose the icon again with nothing to say so."""
+    with pytest.raises(SystemExit, match=missing):
+        smoke.check_resources(pe_file(tmp_path / "a.exe", *types))
+
+
+def test_the_subsystems_report_fails_on_an_executable_without_resources(
+    tmp_path, monkeypatch, capsys
+):
+    pe_file(tmp_path / "Chronicler-gui.exe")
+    monkeypatch.setattr(sys, "argv", ["smoke.py", "--subsystems", str(tmp_path)])
+
+    with pytest.raises(SystemExit, match="Chronicler-gui.exe"):
+        smoke.main()
+
+    assert "Chronicler-gui.exe: console" in capsys.readouterr().out
