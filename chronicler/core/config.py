@@ -139,16 +139,22 @@ def _drop_invalid_sections(raw: dict[str, Any]) -> dict[str, Any]:
 def _move_server_key(raw: dict[str, Any]) -> dict[str, Any]:
     """
     Up to 1.2.6 a thin client kept the key of its server in `api_key`, which is the key this
-    computer hands out itself. Moves it, so it is never offered as this computer's own.
+    computer hands out itself. Moves it, so it is never offered as this computer's own. A file
+    that names `server_api_key`, even without a value, was saved since: its `api_key` is its own.
     """
     mode = raw.get("mode")
     mode = LEGACY_MODES.get(mode, mode) if isinstance(mode, str) else None
     thin = mode == Mode.THIN_CLIENT or (
         mode not in list(Mode) and raw.get("server_url") and not raw.get("workspace_path")
     )
-    if not thin or not raw.get("api_key") or raw.get("server_api_key"):
+    if not thin or not raw.get("api_key") or "server_api_key" in raw:
         return raw
     return {**raw, "server_api_key": raw["api_key"], "api_key": None}
+
+
+def _environment_key(settings_cls: type[BaseSettings]) -> str | None:
+    """CHRONICLER_API_KEY, which wins over the file's `api_key`. A `.env` file does not."""
+    return EnvSettingsSource(settings_cls)().get("api_key")
 
 
 def _write_owner_only(path: Path, data: bytes) -> None:
@@ -170,7 +176,9 @@ class FileConfigSettingsSource(PydanticBaseSettingsSource):
         path = resolve_config_file()
         if path is None:
             return {}
-        return _move_server_key(_drop_invalid_sections(_read_config(path)))
+        raw = _drop_invalid_sections(_read_config(path))
+        # Moved, the old key would win over the one in the environment that replaces it.
+        return raw if _environment_key(self.settings_cls) else _move_server_key(raw)
 
 
 def _deep_merge(target: dict[str, Any], extra: dict[str, Any]) -> None:
@@ -321,9 +329,11 @@ class Settings(BaseSettings):
 
         values = json.loads(self.model_dump_json())
         existing: dict[str, Any] = {}
+        keeps_old_key = False
         if target.exists():
             try:
-                existing = _move_server_key(_load_config(target))
+                raw = _load_config(target)
+                existing = _move_server_key(raw)
             except Exception:
                 backup = target.with_name(target.name + ".bak")
                 logger.warning(
@@ -333,7 +343,23 @@ class Settings(BaseSettings):
                     exc_info=True,
                 )
                 _write_owner_only(backup, target.read_bytes())
+            else:
+                # As long as the environment's key stands in for the old one, the file stays as
+                # it was: moved here, the old key would win at the next start.
+                keeps_old_key = (
+                    existing is not raw
+                    and self.effective_mode is Mode.THIN_CLIENT
+                    and not self.server_api_key
+                    and bool(_environment_key(type(self)))
+                )
+                if keeps_old_key:
+                    existing = raw
         _keep_file_values(values, self._environment_values(), existing)
+        if keeps_old_key:
+            values.pop("server_api_key", None)
+        else:
+            # Always there, also when the environment has it: see `_move_server_key`.
+            values.setdefault("server_api_key", None)
 
         # Written to a temp file beside the target, then swapped in, so a crash cannot leave a
         # truncated config. mkstemp creates it owner-only (600): the file can hold API keys.
@@ -361,6 +387,11 @@ class Settings(BaseSettings):
         for source in (DotEnvSettingsSource(cls), EnvSettingsSource(cls)):
             _deep_merge(values, source())
         return values
+
+    @classmethod
+    def is_from_environment(cls, name: str) -> bool:
+        """Whether `save()` leaves this setting out, so that changing it does not last."""
+        return name in cls._environment_values()
 
     def save_path(self) -> Path:
         """Where `save()` will write."""

@@ -4,7 +4,7 @@ import asyncio
 import inspect
 from pathlib import Path
 from typing import Any
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock
 
 import flet as ft
 import pytest
@@ -572,3 +572,22 @@ async def test_cancelling_saves_nothing_and_releases_run(isolated_config):
     assert wizard.tried == []
     assert not Settings().save_path().exists()
     assert wizard.file_picker not in wizard.page.services
+
+
+def test_a_server_with_this_computers_own_key_keeps_both(isolated_config, tmp_path):
+    settings = Settings(workspace_path=tmp_path, api_key="same", mode=Mode.FULL_STACK)
+    wizard = wizard_with(settings, changing=True)
+    wizard.show_mode()
+    enter_server(wizard, key="same")
+
+    assert (Settings().api_key, Settings().server_api_key) == ("same", "same")
+
+
+def test_a_check_that_breaks_returns_to_the_step(isolated_config):
+    wizard = wizard_with(Settings(), changing=True)
+    wizard.check = AsyncMock(side_effect=RuntimeError("something odd"))
+    wizard.show_mode()
+    enter_server(wizard)
+
+    assert "something odd" in text_values(wizard._root)
+    assert fields(wizard)[0].value == "http://remote:8000"

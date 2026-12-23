@@ -87,10 +87,12 @@ and the Settings page cannot disagree:
 `api_key` is the key this computer asks of others. `server_api_key` is the key of the server a
 thin client connects to. Up to 1.2.6 there was only `api_key`, for both, so switching modes
 would have lost one of them. Loading a thin client's older file moves its `api_key` to
-`server_api_key` and leaves `api_key` empty: it was never this computer's own.
+`server_api_key` and leaves `api_key` empty: it was never this computer's own. A file that has
+a `server_api_key` entry, even an empty one, is not an older one, so every save writes it.
 
 A thin client sends `Settings.key_for_server`: `server_api_key`, or `api_key` when that is
-empty, because `CHRONICLER_API_KEY` used to be the way to give it one.
+empty, because `CHRONICLER_API_KEY` used to be the way to give it one. While that variable is
+set, the old key in a thin client's file is not moved: it would win over the variable.
 
 The command line takes `desktop` or `server`. `desktop` runs in `desktop_mode`.
 

@@ -106,16 +106,16 @@ class WorkspaceSharing:
     def remember(self, shared: bool) -> None:
         """Whether the next start shares this workspace again. Raises OSError."""
         workspace = self.db_manager.workspace_path if shared else None
-        if self.settings.server.share_workspace != workspace:
-            self.settings.server.share_workspace = workspace
+        before = self.settings.server.share_workspace
+        if before == workspace:
+            return
+        self.settings.server.share_workspace = workspace
+        try:
             self.settings.save()
-
-    async def look_up_addresses(self) -> None:
-        """They change, and right after signing in there may be no network yet."""
-        found = await asyncio.to_thread(local_addresses)
-        if found != self.addresses:
-            self.addresses = found
-            self._changed()
+        except BaseException:
+            # As in `_remember`: the next try has to save it.
+            self.settings.server.share_workspace = before
+            raise
 
     @property
     def address(self) -> str | None:
@@ -178,15 +178,28 @@ class WorkspaceSharing:
         Saves the port and a key when there are none yet. A saved port that is taken now is
         kept: it is the one other computers have, and it may be free again next time.
         """
-        changed = False
+        before = self.settings.server.share_port, self.settings.api_key
         if self.settings.server.share_port is None:
             self.settings.server.share_port = port
-            changed = True
         if not self.settings.api_key:
             self.settings.api_key = secrets.token_urlsafe(32)
-            changed = True
-        if changed:
+        if before == (self.settings.server.share_port, self.settings.api_key):
+            return
+        try:
             self.settings.save()
+        except BaseException:
+            # Left in place, the next try would find nothing to save and share a key that is
+            # gone after a restart.
+            self.settings.server.share_port, self.settings.api_key = before
+            raise
+
+    async def refresh_addresses(self) -> None:
+        """Looks the addresses up again: a laptop may be on another network by now, and
+        right after signing in there may have been none."""
+        found = await asyncio.to_thread(local_addresses)
+        if self.running and found != self.addresses:
+            self.addresses = found
+            self._changed()
 
     def _ended(self, task: asyncio.Task[None]) -> None:
         if not task.cancelled() and task.exception() is not None:
@@ -205,8 +218,18 @@ class WorkspaceSharing:
             await asyncio.wait({task})
             logger.info("Stopped sharing the workspace")
 
+    @property
+    def key_is_fixed(self) -> bool:
+        """Whether the environment sets the key: a new one would be undone at the next start."""
+        return self.settings.is_from_environment("api_key")
+
     def new_key(self) -> None:
-        """Replaces the key at once, so every other computer has to enter the new one."""
+        """
+        Replaces the key at once, so every other computer has to enter the new one. Raises
+        SharingError when `key_is_fixed`.
+        """
+        if self.key_is_fixed:
+            raise SharingError("CHRONICLER_API_KEY sets the key")
         old = self.settings.api_key
         self.settings.api_key = secrets.token_urlsafe(32)
         try:

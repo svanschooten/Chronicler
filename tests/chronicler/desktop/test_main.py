@@ -334,6 +334,16 @@ async def test_a_connection_is_tried_and_closed_again(tmp_path):
         await held.close()
 
 
+@pytest.mark.asyncio
+async def test_a_folder_that_cannot_be_made_is_explained(tmp_path):
+    (tmp_path / "file").write_text("")
+    settings = Settings(workspace_path=tmp_path / "file" / "ws", mode=Mode.FULL_STACK)
+
+    refusal = await desktop_main.check_connection(settings)
+
+    assert "cannot write to the workspace" in (refusal or "")
+
+
 @pytest.fixture
 def running(page, tmp_path, isolated_config, monkeypatch):
     """An app on a workspace, and a wizard that answers with whatever the test sets."""

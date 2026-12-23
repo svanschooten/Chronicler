@@ -127,6 +127,8 @@ worker, so there is no second process to fight over the workspace's lock.
 - The app opens the socket itself. On a taken port Uvicorn would call `sys.exit()`.
 - The first free port from 8000 is saved. When it is taken later, another one is used for that
   time, but not saved: the other computers have the first one.
+- The addresses are looked up when sharing starts and again when Settings is opened, since a
+  laptop can change networks.
 - `DesktopApp.cleanup` stops sharing before it closes the databases.
 - `share_workspace` in the settings remembers what was shared, and the next start shares it
   again. It holds the workspace's path, so a different workspace is not shared by accident.

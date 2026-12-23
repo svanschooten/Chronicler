@@ -152,6 +152,50 @@ async def test_a_key_that_cannot_be_saved_does_not_change(sharing, monkeypatch):
 
 
 @pytest.mark.asyncio
+async def test_a_first_key_that_cannot_be_saved_is_not_shared_later(sharing, monkeypatch):
+    with monkeypatch.context() as patch:
+        patch.setattr(Settings, "save", MagicMock(side_effect=PermissionError("in use")))
+        with pytest.raises(PermissionError):
+            await sharing.start()
+    assert (sharing.settings.api_key, sharing.settings.server.share_port) == (None, None)
+
+    await sharing.start()
+    assert Settings().api_key == sharing.settings.api_key is not None
+    assert Settings().server.share_port == sharing.port
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("dotenv", [False, True])
+async def test_a_key_from_the_environment_is_not_replaced(sharing, monkeypatch, tmp_path, dotenv):
+    if dotenv:
+        (tmp_path / ".env").write_text("CHRONICLER_API_KEY=fixed")
+        monkeypatch.chdir(tmp_path)
+    else:
+        monkeypatch.setenv("CHRONICLER_API_KEY", "fixed")
+    sharing.settings.api_key = "fixed"
+
+    with pytest.raises(SharingError):
+        sharing.new_key()
+    assert sharing.settings.api_key == "fixed"
+
+
+@pytest.mark.asyncio
+async def test_another_network_shows_its_own_address(sharing, monkeypatch):
+    monkeypatch.setattr(sharing_module, "local_addresses", lambda: ["192.168.1.10"])
+    await sharing.start()
+    changes = MagicMock()
+    sharing.listen(changes)
+    await sharing.refresh_addresses()
+    changes.assert_not_called()
+
+    monkeypatch.setattr(sharing_module, "local_addresses", lambda: ["10.0.0.7"])
+    await sharing.refresh_addresses()
+
+    assert sharing.address == "10.0.0.7"
+    changes.assert_called_once()
+
+
+@pytest.mark.asyncio
 async def test_the_stop_signals_stay_with_the_app(sharing):
     before = signal.getsignal(signal.SIGINT)
     await sharing.start()
@@ -213,6 +257,16 @@ def test_only_the_workspace_that_was_shared_is_shared_again(sharing, tmp_path):
 
     sharing.remember(False)
     assert Settings().server.share_workspace is None
+
+
+def test_what_could_not_be_remembered_is_saved_by_the_next_try(sharing, monkeypatch):
+    with monkeypatch.context() as broken:
+        broken.setattr(Settings, "save", MagicMock(side_effect=OSError("disk full")))
+        with pytest.raises(OSError):
+            sharing.remember(True)
+
+    sharing.remember(True)
+    assert Settings().server.share_workspace == sharing.db_manager.workspace_path
 
 
 @pytest.mark.asyncio

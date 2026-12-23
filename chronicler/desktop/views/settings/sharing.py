@@ -188,6 +188,9 @@ class SharingCard(ft.Column):
         self.notify(t("settings.sharing.copied"))
 
     async def _new_key_clicked(self, _event) -> None:
+        if self.sharing.key_is_fixed:
+            self.notify(t("settings.sharing.key_is_fixed"))
+            return
         if not await confirm(
             self.page,
             t("settings.sharing.new_key"),
@@ -209,7 +212,7 @@ class SharingCard(ft.Column):
     def did_mount(self):
         self._stop_listening = self.sharing.listen(self._changed)
         if self.sharing.running:
-            self.page.run_task(self.sharing.look_up_addresses)
+            self.page.run_task(self.sharing.refresh_addresses)
 
     def will_unmount(self):
         if self._stop_listening is not None:

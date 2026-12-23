@@ -90,6 +90,10 @@ MESSAGES = {
                 "Elke verbonden computer raakt de verbinding kwijt tot je daar de nieuwe "
                 "sleutel invult."
             ),
+            "key_is_fixed": (
+                "Deze sleutel komt uit CHRONICLER_API_KEY. Wijzig hem daar en start Chronicler "
+                "daarna opnieuw."
+            ),
             "copy": "Kopiëren",
             "copied": "Gekopieerd",
             "copy_failed": "Kopiëren is mislukt: {error}",
