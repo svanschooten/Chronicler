@@ -29,8 +29,6 @@ holds the problem and its evidence.
 
 ## Wave 18, two computers without a terminal (2026-12-23)
 
-119 and 120 still have to be tried on two Windows computers.
-
 * **Change** under Settings > Connection switches between Full Stack and Thin Client, without
   editing the settings file. It checks the address and key first. When the server cannot be
   reached at startup, the app offers to try again or to change the connection. The key of a

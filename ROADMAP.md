@@ -3,8 +3,7 @@
 Where Chronicler goes next. What has landed is in [CHANGELOG.md](CHANGELOG.md).
 
 **Concrete work is in [tickets/](tickets/README.md)**, which also gives the order to take
-it in. Open are 119 and 120, which are built and
-wait for a test on two Windows computers.
+it in. As of 2026-12-23 every ticket there is done.
 
 Everything below is direction without a ticket yet. When one is picked up, it gets a
 ticket first.

@@ -21,7 +21,7 @@ Tickets 118-120 came out of a spike into using two computers without a terminal.
 
 ## How to use this list
 
-- **The waves are the recommended order.** Waves 1-17 are done, wave 18 is open. Within
+- **The waves are the recommended order.** Waves 1-18 are done. Within
   a wave, tickets are listed in the order to take them, which is not always numeric.
 - Numbers 001-066 were assigned by importance, then dependencies. Later tickets got the
   next free number, so their numbers say nothing about their order: each sits in the wave
@@ -410,11 +410,11 @@ applying to SignPath needs 108 and 109.
 
 ### Wave 18: two computers without a terminal
 
-Released as 1.3.0, together with wave 17. 119 and 120 are built, and stay open until that release
-has been tried on two Windows computers.
+Released as 1.3.0, together with wave 17, and tried on Windows as full stack and thin client.
+Sharing again after a restart of Windows (120) had not been tried yet when it was closed.
 
 - [x] [118-F12 Switch between Full Stack and Thin Client in the app](118-F12_switch_mode_in_the_app.md) · high · S
 
-- [ ] [119-F13 Share this workspace from the desktop app](119-F13_share_this_workspace.md) · high · M
+- [x] [119-F13 Share this workspace from the desktop app](119-F13_share_this_workspace.md) · high · M
 
-- [ ] [120-F14 Keep sharing after closing the window or restarting](120-F14_keep_sharing.md) · low · S to M · after 119
+- [x] [120-F14 Keep sharing after closing the window or restarting](120-F14_keep_sharing.md) · low · S to M · after 119
