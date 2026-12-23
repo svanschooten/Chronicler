@@ -9,7 +9,7 @@
 | importance | medium |
 | danger level | Medium: Windows warns about every release, and can block it entirely. Change risk: none, a spike changes nothing that ships. |
 | reach | Everyone who downloads a Windows release |
-| effort | S, plus waiting for an answer from SignPath |
+| effort | S |
 | evidence | `Chronicler.exe` 1.2.5 and the bundled `flet.exe` checked: neither has a signature. SmartScreen from Microsoft's documentation of May 2026. SignPath's and Certum's own pages read on 2026-12-23. Nothing was signed, and no warning was seen on a real machine |
 | touches | this ticket, and new tickets for what it decides |
 
@@ -84,28 +84,35 @@ Looked into on 2026-12-23.
 **1. SignPath would probably say no today.** Its
 [conditions](https://signpath.org/terms.html) are strict on one point: "we cannot sign binaries
 based on source code that nobody knows", and a program that people download needs "a certain
-verifiable reputation". This repository is five months old, with no stars or forks, and about
-15 downloads for its most popular release. They decide case by case and do not discuss it.
+verifiable reputation". This repository is five months old, with no stars or forks, and at
+most 15 downloads for a release.
+
+That is a reading of their terms. **Nobody has applied**, and they name no minimum. They listen
+to arguments about a project's situation, do not discuss their policy, and may refuse without
+appeal. Applying costs only time, so trying anyway is a fair choice.
 
 | Condition | Chronicler |
 | --------- | ---------- |
 | Reputation that they can verify | **Not yet** |
-| Open source license, maintained, already released, functions described | Yes |
+| Open source license, maintained, already released | Yes |
+| Functions described on the download page | In the README; the release pages only have release notes |
+| No malware or hacking tools, warns before changing the system, sends no user data unasked | Yes, as far as checked. What goes over the network is started or set up by the user: components, Whisper models, a language model, a server |
 | Built in public, on machines of GitHub | Yes, the release workflow |
 | Product name and version in the executables | Yes, 108 |
 | Uninstall instructions | Yes, 109 |
 | Two-factor login on GitHub and SignPath, and a person approving each release | For the maintainer to arrange |
 | "Code signing policy" on the home page and the release page, with who approves and what the app sends over the network | To write once accepted: it has to name SignPath as the signer |
-| Only binaries from the project's own source | **Ask them.** `Chronicler.exe` is PyApp's launcher, with one line changed for the desktop variant. For a changed version of someone else's program they want a visible fork, of a project that signs its own builds |
-| Nothing proprietary inside | **Ask them.** Other projects' unsigned files may be inside, but the Flet client brings Microsoft's `d3dcompiler_47.dll`. NVIDIA's `cudnn64_9.dll` comes with the transcription component, which is downloaded later and is not in the release |
+| Only binaries from the project's own source | **Ask them.** `Chronicler.exe` is PyApp's launcher, with one line changed for the desktop variant. For a changed version of someone else's program they want a visible fork, of a project that signs its own builds. Whether PyApp does was not checked |
+| Nothing proprietary inside | **Probably, ask them.** Other open source projects' unsigned files may be inside, and so may system libraries. That may cover Microsoft's `d3dcompiler_47.dll` and `vcruntime` files. NVIDIA's `cudnn64_9.dll` is not in the release: it comes with the transcription component, which is downloaded later |
 
 **2. Certum would work, for little gain.** [€49](https://shop.certum.eu/open-source-code-signing-on-simplysign.html),
 for individuals only. It
 [needs](https://support.certum.eu/en/code-signing-required-documents/) an identity check, a
 utility bill, and a public project that clearly shows who it belongs to. The certificate says
 "Open Source Developer" and the maintainer's own name, for everyone who downloads a release.
-Signing needs their desktop program and a code from a phone app, so it happens by hand, on the
-maintainer's own computer, after the workflow is done. The pages do not say how long the
+Signing needs their desktop program and a code from a phone app, so in practice it is done by
+hand, after the workflow is done. Automating it was not looked into. Certum withdraws the
+certificate when the software is distributed commercially. The pages do not say how long the
 certificate is valid. A new one is a different certificate, and Microsoft says that changing it
 affects the trust that was built up.
 
@@ -113,8 +120,8 @@ What it buys is a name in the warning, and a reputation that can grow over relea
 warning itself stays until enough people have installed it, and with 15 downloads that is far
 off.
 
-**3. Signing the executables does not satisfy Smart App Control.** Of the Windows files that a
-release unpacks, these have no signature:
+**3. Signing the executables does not satisfy Smart App Control.** Of the Windows files in a
+release and its components, these have no signature:
 
 - Python itself: `python.exe`, `pythonw.exe`, `python312.dll` and its extension modules
 - all 27 compiled modules of the base packages
@@ -131,7 +138,8 @@ lot of files to vouch for. Not tried on a machine that has it on.
 **4. In the release workflow, signing goes between building and the smoke test.** For SignPath:
 
 1. The Windows job builds both executables, with the resources of 108, and uploads them
-   unsigned. SignPath only takes files that a workflow uploaded.
+   unsigned. SignPath only takes files that a workflow uploaded. Give that upload a name that
+   does not start with `runtime-`: the release job attaches everything that does.
 2. A signing step sends them, waits for the maintainer's approval and gets them back. It waits
    10 minutes by default, so raise `wait-for-completion-timeout-in-seconds`.
 3. The smoke test runs on the signed files, and also checks that there is a signature with a
@@ -140,7 +148,13 @@ lot of files to vouch for. Not tried on a machine that has it on.
    signing fails: stop instead.
 
 Publishing a release starts the workflow now, so the release would be visible without Windows
-files until someone approves. Start from a draft release instead.
+files until someone approves. A draft release avoids that, but does not start the workflow:
+
+- Push the tag, make a draft release for it, and start the workflow by hand with that tag.
+- `action-gh-release` publishes the draft after attaching the files, unless it is told
+  `draft: true`.
+- Remove the `published` trigger. Otherwise publishing a draft by hand builds and signs
+  everything a second time.
 
 **5. The warning has not been seen.** That takes a Windows machine and a file that was really
 downloaded. Text for users is in 110.
@@ -149,16 +163,22 @@ downloaded. Text for users is in 110.
 
 **Stay unsigned for now.** The option that fits best asks for a reputation the project does not
 have yet, and the one that is available puts the maintainer's name in every copy and leaves the
-warning. Neither helps against Smart App Control. The README explains the warning (110).
+warning. Signing only our own executables does not satisfy Smart App Control either: that needs
+every unsigned file signed, which SignPath does not do and which is a lot to vouch for with
+Certum. The README is to explain the warning (110).
+
+The Microsoft Store was not looked into. It needs an MSIX package, which PyApp may not fit in.
+It is the option to examine if the warning itself has to go.
 
 Look at it again when one of these is true:
 
 - People the maintainer does not know use Chronicler, and it shows: stars, issues, or someone
   writing about it. Then apply to SignPath, and ask about the two points above first.
-- Users report that they cannot start it at all, because of Smart App Control or a company's
-  rules.
+- Users report that they cannot start it at all. Find out first what blocks it. A company's
+  rules may accept a signed `Chronicler.exe`. Smart App Control needs the files inside signed
+  too, so answer 4 is not enough for that.
 
-Make a ticket to build it then, from answer 4.
+If SignPath accepts, make a ticket from answer 4.
 
 ### related tickets
 
