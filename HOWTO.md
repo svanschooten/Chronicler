@@ -231,8 +231,10 @@ external drive or manual copies. A whole workspace can live in a synced folder, 
 Every Chronicle is a self-contained directory, so you can share one without the rest of the
 workspace:
 
-* **Export** it as a **Chronicle archive (.zip)**. This is the best way to give one to someone
-  else: only this keeps its title, description and kind.
+* **Export** it as a **Chronicle archive (.zip)**, also while Chronicler is open. Audio is left
+  out unless you tick **Include the audio sources**. Whoever gets it unpacks it and links the
+  `project.db` inside, as described below. The title comes from the folder name. The
+  description, kind and tags are only in `chronicle.json`, which Chronicler does not read yet.
 * **Copy or archive** `chronicles/<chronicle-id>/`, with Chronicler closed, and it takes its transcript, speakers
   and audio sources with it. It will be migrated to the current schema the first time it
   is opened.
