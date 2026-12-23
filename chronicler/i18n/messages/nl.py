@@ -68,7 +68,7 @@ MESSAGES = {
             "no_speech_threshold": "Stiltedrempel",
             "no_speech_threshold_description": (
                 "Hoe zeker het model moet zijn dat een fragment stilte is voordat het "
-                "wordt weggelaten. Verhoog dit als er verzonnen zinnen verschijnen."
+                "wordt weggelaten. Verlaag dit als er verzonnen zinnen verschijnen."
             ),
             "normalize_first": "Audio normaliseren voor transcriptie",
             "normalize_first_description": (
@@ -114,15 +114,18 @@ MESSAGES = {
             "title": "Opschonen",
             "hallucination_phrases": "Gehallucineerde zinnen",
             "hallucination_phrases_description": (
-                "Eén per regel. Regels die hieraan voldoen worden als modelartefact verwijderd."
+                "Whisper verzint deze tijdens stilte, zoals de aftiteling van video's waarvan "
+                "het heeft geleerd. Eén per regel. Opschonen verwijdert een regel waarin "
+                "verder niets staat."
             ),
             "hallucination_match": "Zinvergelijking",
             "hallucination_match_description": (
-                "Hoe zinnen worden vergeleken: normalized negeert hoofdletters en leestekens."
+                "Hoe zinnen worden vergeleken: normalized negeert hoofdletters en leestekens, "
+                "regex leest de zinnen die je zelf toevoegt als patronen."
             ),
             "repetition_window": "Herhaalvenster (seconden)",
             "repetition_window_description": (
-                "Een spreker die binnen dit venster dezelfde regel herhaalt geldt als lus."
+                "Een regel vervalt als die binnen dit venster de vorige van die spreker herhaalt."
             ),
             "strip_patterns": "Verwijderpatronen",
             "strip_patterns_description": (

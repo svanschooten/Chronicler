@@ -2,6 +2,7 @@ import errno
 import os
 import subprocess
 import sys
+import time
 
 import pytest
 
@@ -83,8 +84,15 @@ def test_a_killed_process_does_not_block_the_next_start(tmp_path):
             holder.stdout.close()
 
     lock = WorkspaceLock(tmp_path)
-    lock.acquire()
-    assert lock.held
+    # On Windows a venv's python.exe only starts the real one, which ends a moment after it.
+    deadline = time.monotonic() + 10
+    while not lock.held:
+        try:
+            lock.acquire()
+        except WorkspaceLockedError:
+            if time.monotonic() > deadline:
+                raise
+            time.sleep(0.05)
     lock.release()
 
 

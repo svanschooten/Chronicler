@@ -2,7 +2,7 @@ import uuid
 
 import pytest
 
-from chronicler.core.config_sections import CleaningSettings
+from chronicler.core.config_sections import DEFAULT_HALLUCINATION_PHRASES, CleaningSettings
 from chronicler.core.models import TranscriptLine
 from chronicler.core.processing.cleaners import (
     CollapseWhitespace,
@@ -106,6 +106,15 @@ class TestDropHallucinations:
 
         assert texts(result) == ["real"]
 
+    def test_the_default_phrases_are_not_patterns(self):
+        """Ticket 117: as patterns, `.` and `...` match every line of one or three characters."""
+        rule = DropHallucinations([*DEFAULT_HALLUCINATION_PHRASES, "Ondertiteling.*"], "regex")
+        result = rule.apply(
+            [line(text) for text in ("Yes", "No.", "I", "...", "You.", "Ondertiteling door X")]
+        )
+
+        assert texts(result) == ["Yes", "No.", "I"]
+
     def test_an_empty_phrase_list_drops_nothing(self):
         result = DropHallucinations([], "normalized").apply([line("you")])
 
@@ -182,6 +191,32 @@ class TestDropRepeats:
         result = DropRepeats(200.0).apply([line("Hello.", 0.0, 1.0), line("hello", 10.0, 11.0)])
 
         assert len(result) == 1
+
+    def test_an_answer_given_twice_is_kept_when_something_else_was_said_between(self):
+        """Ticket 115: the second "Yes." answered another question, and was deleted."""
+        said = [
+            line("Yes.", 0.0, 1.0),
+            line("And the second one?", 20.0, 21.0, speaker="Player", speaker_id=PLAYER),
+            line("No.", 25.0, 26.0),
+            line("Shall we?", 60.0, 61.0, speaker="Player", speaker_id=PLAYER),
+            line("Yes.", 70.0, 71.0),
+        ]
+
+        assert DropRepeats(200.0).apply(said) == said
+
+    def test_a_loop_on_one_track_is_dropped_while_others_talk(self):
+        """Whisper loops on a silent track; the other tracks' lines fall in between."""
+        result = DropRepeats(200.0).apply(
+            [
+                line("Thank you.", 0.0, 1.0),
+                line("Roll for it.", 5.0, 6.0, speaker="Player", speaker_id=PLAYER),
+                line("Thank you.", 30.0, 31.0),
+                line("Twelve.", 40.0, 41.0, speaker="Player", speaker_id=PLAYER),
+                line("Thank you.", 60.0, 61.0),
+            ]
+        )
+
+        assert texts(result) == ["Thank you.", "Roll for it.", "Twelve."]
 
     def test_a_zero_window_drops_nothing(self):
         result = DropRepeats(0.0).apply([line("x", 0.0, 1.0), line("x", 0.0, 1.0)])
