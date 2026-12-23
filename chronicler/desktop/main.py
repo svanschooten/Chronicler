@@ -23,6 +23,7 @@ from chronicler.i18n import t
 logger = logging.getLogger(__name__)
 
 EMBEDDED_CLIENT_DIR = Path("share") / "flet-client"
+WINDOW_ICON = Path(__file__).resolve().parent / "assets" / "icon.ico"
 
 
 def run_desktop():
@@ -67,6 +68,11 @@ async def start(page: ft.Page) -> None:
     happen on screen, which means inside the session.
     """
     page.title = "Chronicler"
+    if sys.platform == "win32":
+        # Otherwise the window and the taskbar show Flet's icon. Sent at once, ahead of a
+        # server handshake that can take a while.
+        page.window.icon = str(WINDOW_ICON)
+        page.update()
     extras.refers_to_settings = True
     settings = get_settings()
 

@@ -4,7 +4,8 @@ Builds the embedded-runtime Chronicler executable for this platform.
 
 A standalone CPython gets the base dependencies from the hash-pinned lock, the Chronicler
 wheel, the Flet client and the component locks; it is trimmed, archived with zstd and
-embedded into a PyApp launcher. Needs uv and cargo on PATH, and the `zstandard` package:
+embedded into a PyApp launcher. Needs uv and cargo on PATH, and the `zstandard` package;
+on Windows also the resource compiler of the Windows SDK:
 
     uv run --no-project --with zstandard python scripts/runtime/build.py --variant console
 """
@@ -42,6 +43,38 @@ from scripts.runtime.pins import (  # noqa: E402
 
 LAUNCHER_MODULE = "chronicler_launcher"
 WINDOWS_GUI_ATTRIBUTE = '#![windows_subsystem = "windows"]'
+ICON = REPO_ROOT / "chronicler" / "desktop" / "assets" / "icon.ico"
+
+# The icon and the VERSIONINFO of the Windows executables. Numbers where windows.h has names,
+# so that no header is needed: FILEOS is VOS_NT_WINDOWS32 and FILETYPE is VFT_APP.
+RESOURCE_SCRIPT = """\
+1 ICON "chronicler.ico"
+
+1 VERSIONINFO
+FILEVERSION {numbers}
+PRODUCTVERSION {numbers}
+FILEFLAGSMASK 0x3f
+FILEFLAGS 0x0
+FILEOS 0x40004
+FILETYPE 0x1
+FILESUBTYPE 0x0
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904b0"
+        BEGIN
+            VALUE "FileDescription", "Chronicler"
+            VALUE "FileVersion", "{version}"
+            VALUE "ProductName", "Chronicler"
+            VALUE "ProductVersion", "{version}"
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END
+"""
 
 
 def log(message: str) -> None:
@@ -185,6 +218,40 @@ def use_windows_gui_subsystem(main: Path) -> None:
         main.write_text(f"{WINDOWS_GUI_ATTRIBUTE}\n{text}")
 
 
+def resource_script(version: str) -> str:
+    numbers = (re.findall(r"\d+", version) + ["0"] * 4)[:4]
+    return RESOURCE_SCRIPT.format(numbers=",".join(numbers), version=version)
+
+
+def find_rc() -> str:
+    """The Windows SDK's resource compiler, which a plain shell does not have on PATH."""
+    found = shutil.which("rc.exe")
+    if found:
+        return found
+    program_files = os.environ.get("ProgramFiles(x86)", r"C:\Program Files (x86)")
+    kits = Path(program_files) / "Windows Kits" / "10" / "bin"
+    installed = {
+        tuple(int(part) for part in tool.parents[1].name.split(".")): tool
+        for tool in kits.glob("*/x64/rc.exe")
+        if re.fullmatch(r"\d+(\.\d+)*", tool.parents[1].name)
+    }
+    if not installed:
+        raise SystemExit(f"No rc.exe on PATH or under {kits}: install the Windows SDK")
+    return str(installed[max(installed)])
+
+
+def compile_resources(version: str, work: Path) -> Path:
+    """
+    Compiles the icon and version info into a .res file for the linker. The script names the
+    icon relatively and rc.exe runs beside them, so no path needs escaping.
+    """
+    work.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(ICON, work / "chronicler.ico")
+    (work / "chronicler.rc").write_text(resource_script(version))
+    run(find_rc(), "/nologo", "/fo", "chronicler.res", "chronicler.rc", cwd=work)
+    return work.resolve() / "chronicler.res"
+
+
 def build_launcher(
     platform: str, archive: Path, variant: str, version: str, work: Path, cache: Path
 ) -> Path:
@@ -221,7 +288,14 @@ def build_launcher(
     # not tell it which variables it read either, so without this a second build keeps the
     # runtime of the first. Only PyApp itself is compiled again, not what it depends on.
     run(cargo, "clean", "--release", "--package", "pyapp", env=env, cwd=source)
-    run(cargo, "build", "--release", env=env, cwd=source)
+    if platform == "windows":
+        # PyApp has no option for an icon or version info, so they go to the linker, which
+        # leaves PyApp's source and Cargo.lock alone.
+        resources = compile_resources(version, work / "resources")
+        link = f"link-arg={resources}"
+        run(cargo, "rustc", "--release", "--", "-C", link, env=env, cwd=source)
+    else:
+        run(cargo, "build", "--release", env=env, cwd=source)
     return work / "pyapp-target" / "release" / f"pyapp{spec.executable_suffix}"
 
 

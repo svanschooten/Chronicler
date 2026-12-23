@@ -382,7 +382,7 @@ What someone new sees: the file, the warning, the README and how to get rid of i
 a spike: it ends in a decision and new tickets, not in code. It can start at any time, but
 applying to SignPath needs 108 and 109.
 
-- [ ] [108-L22 The Windows executables have no icon, and the window shows Flet's](108-L22_windows_icons.md) · low · S
+- [x] [108-L22 The Windows executables have no icon, and the window shows Flet's](108-L22_windows_icons.md) · low · S
 
 - [ ] [109-D5 Nothing says how to uninstall Chronicler](109-D5_uninstall_instructions.md) · medium · S
 

@@ -1,13 +1,18 @@
-"""Building the launcher, with real cargo and a small crate in the place of PyApp."""
+"""
+Building the launcher, with real cargo and a small crate in the place of PyApp, and the
+Windows resources that are linked into it.
+"""
 
 import os
 import shutil
+import struct
 import subprocess
+import sys
 from pathlib import Path
 
 import pytest
 
-from scripts.runtime import build
+from scripts.runtime import build, smoke
 
 # rustup finds its toolchain in the home directory.
 pytestmark = pytest.mark.real_home
@@ -94,3 +99,159 @@ def test_a_second_build_holds_the_new_runtime(launch):
 def test_a_second_build_is_the_variant_that_was_asked_for(launch):
     assert launch("same", "gui") == "same gui=1"
     assert launch("same", "console") == "same gui=0"
+
+
+# -- Windows resources (ticket 108) -------------------------------------------
+
+
+def test_the_resource_script_names_the_icon_and_the_version():
+    script = build.resource_script("1.2.5")
+
+    assert '1 ICON "chronicler.ico"' in script
+    assert "1 VERSIONINFO" in script
+    assert "FILEVERSION 1,2,5,0" in script
+    assert "PRODUCTVERSION 1,2,5,0" in script
+    for name, value in (
+        ("FileDescription", "Chronicler"),
+        ("ProductName", "Chronicler"),
+        ("FileVersion", "1.2.5"),
+        ("ProductVersion", "1.2.5"),
+    ):
+        assert f'VALUE "{name}", "{value}"' in script
+    # rc.exe has no header to take names like VOS_NT_WINDOWS32 from.
+    assert "#include" not in script
+
+
+def test_a_version_with_a_suffix_still_gives_four_numbers():
+    script = build.resource_script("2.0.0rc1")
+
+    assert "FILEVERSION 2,0,0,1" in script
+    assert 'VALUE "FileVersion", "2.0.0rc1"' in script
+
+
+def test_the_shipped_icon_has_every_size():
+    data = build.ICON.read_bytes()
+    _reserved, kind, count = struct.unpack_from("<HHH", data)
+    # A width of 0 stands for 256.
+    widths = {data[6 + 16 * index] or 256 for index in range(count)}
+
+    assert kind == 1
+    assert widths == {16, 24, 32, 48, 64, 128, 256}
+
+
+def windows_kit(root: Path, version: str) -> Path:
+    tool = root / "Windows Kits" / "10" / "bin" / version / "x64" / "rc.exe"
+    tool.parent.mkdir(parents=True)
+    tool.write_text("")
+    return tool
+
+
+def test_rc_on_the_path_is_used(monkeypatch):
+    monkeypatch.setattr(build.shutil, "which", lambda name: f"/sdk/{name}")
+
+    assert build.find_rc() == "/sdk/rc.exe"
+
+
+def test_the_newest_sdk_has_the_rc_that_is_used(monkeypatch, tmp_path):
+    monkeypatch.setattr(build.shutil, "which", lambda name: None)
+    monkeypatch.setenv("ProgramFiles(x86)", str(tmp_path))
+    windows_kit(tmp_path, "10.0.9600.0")
+    newest = windows_kit(tmp_path, "10.0.26100.0")
+    windows_kit(tmp_path, "10.0.19041.0")
+
+    assert build.find_rc() == str(newest)
+
+
+def test_a_missing_rc_stops_the_build(monkeypatch, tmp_path):
+    monkeypatch.setattr(build.shutil, "which", lambda name: None)
+    monkeypatch.setenv("ProgramFiles(x86)", str(tmp_path))
+
+    with pytest.raises(SystemExit, match="Windows SDK"):
+        build.find_rc()
+
+
+def test_compiling_runs_rc_beside_the_script_and_icon(monkeypatch, tmp_path):
+    """With relative names there is nothing to escape, and spaces do no harm."""
+    calls = []
+    monkeypatch.setattr(build, "find_rc", lambda: "rc.exe")
+    monkeypatch.setattr(build, "run", lambda *command, **options: calls.append((command, options)))
+    work = tmp_path / "with space"
+
+    resources = build.compile_resources("1.2.5", work)
+
+    assert resources == work.resolve() / "chronicler.res"
+    assert calls == [
+        (("rc.exe", "/nologo", "/fo", "chronicler.res", "chronicler.rc"), {"cwd": work})
+    ]
+    assert (work / "chronicler.ico").read_bytes() == build.ICON.read_bytes()
+    assert (work / "chronicler.rc").read_text() == build.resource_script("1.2.5")
+
+
+@pytest.fixture
+def cargo_commands(monkeypatch, tmp_path):
+    """The cargo commands `build_launcher` runs for a platform, without running them."""
+
+    def unpack(archive: Path, destination: Path) -> None:
+        source = destination / "pyapp"
+        (source / "src").mkdir(parents=True)
+        (source / "Cargo.toml").write_text(CARGO_TOML)
+        (source / "src" / "main.rs").write_text(MAIN_RS)
+
+    commands: list[tuple] = []
+    monkeypatch.setattr(build.shutil, "which", lambda name: name)
+    monkeypatch.setattr(build, "fetch", lambda artifact, cache: cache)
+    monkeypatch.setattr(build, "extract", unpack)
+    monkeypatch.setattr(build, "run", lambda *command, **options: commands.append(command))
+    monkeypatch.setattr(
+        build, "compile_resources", lambda version, work: tmp_path / f"{version}.res"
+    )
+
+    def of(platform: str, variant: str) -> list[tuple]:
+        commands.clear()
+        build.build_launcher(platform, tmp_path / "a", variant, "1.2.5", tmp_path, tmp_path)
+        return [command[1:] for command in commands]
+
+    return of
+
+
+@pytest.mark.parametrize("variant", ["console", "gui"])
+def test_windows_links_the_resources_into_the_launcher(cargo_commands, tmp_path, variant):
+    assert cargo_commands("windows", variant)[-1] == (
+        "rustc",
+        "--release",
+        "--",
+        "-C",
+        f"link-arg={tmp_path / '1.2.5.res'}",
+    )
+
+
+def test_linux_builds_without_resources(cargo_commands):
+    assert cargo_commands("linux", "console")[-1] == ("build", "--release")
+
+
+@pytest.mark.skipif(sys.platform != "win32", reason="needs the Microsoft resource compiler")
+def test_the_microsoft_toolchain_links_what_the_smoke_check_looks_for(tmp_path):
+    """The only proof that the script, rc.exe and link.exe agree; CI runs it on Windows."""
+    if shutil.which("rustc") is None:
+        pytest.skip("rustc is not on PATH")
+    try:
+        build.find_rc()
+    except SystemExit as missing:
+        pytest.skip(str(missing))
+
+    work = tmp_path / "with space"
+    resources = build.compile_resources("1.2.3", work)
+    (work / "main.rs").write_text("fn main() {}\n")
+
+    def link(name: str, *arguments: str) -> Path:
+        subprocess.run(["rustc", "main.rs", "-o", name, *arguments], cwd=work, check=True)
+        return work / name
+
+    with_resources = link("with.exe", "-C", f"link-arg={resources}")
+
+    smoke.check_resources(with_resources)
+    binary = with_resources.read_bytes()
+    assert "Chronicler".encode("utf-16-le") in binary
+    assert "1.2.3".encode("utf-16-le") in binary
+    with pytest.raises(SystemExit, match="no icon"):
+        smoke.check_resources(link("without.exe"))

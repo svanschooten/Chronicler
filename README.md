@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="assets/icon.png" alt="Chronicler icon" width="128">
+</p>
+
 # Chronicler
 
 ![CI](https://github.com/svanschooten/Chronicler/actions/workflows/continuous-integration-workflow.yml/badge.svg)
