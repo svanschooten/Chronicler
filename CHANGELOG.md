@@ -27,6 +27,31 @@ holds the problem and its evidence.
 | Audit 1-4 | The code audit's first four waves: tickets 001-028, 067 and 068, see below | 2026-11-10 |
 | Audit 5-11 | Quick fixes, safety and search, progress and restore, then a transcript editor that reads like the transcript: see below | 2026-11-17 |
 
+## Wave 18, two computers without a terminal (2026-12-23)
+
+119 and 120 still have to be tried on two Windows computers.
+
+* **Change** under Settings > Connection switches between Full Stack and Thin Client, without
+  editing the settings file. It checks the address and key first. When the server cannot be
+  reached at startup, the app offers to try again or to change the connection. The key of a
+  thin client's server is now saved as `server_api_key`, apart from this computer's own (118).
+* **Share this workspace** in Settings lets other computers use the open workspace. It shows the
+  address and key to enter there (119).
+* Sharing comes back at the next start, and closing the window asks first. **Start with
+  Windows** opens the app minimized at sign-in (120).
+
+## Wave 17, faster releases and safer cleaning (2026-12-23)
+
+* A clean no longer deletes a short answer such as "Yes." that the same speaker gave to an
+  earlier question. Only a line that repeats the speaker's previous line goes. Chronicles that
+  were already cleaned are not changed (115).
+* With regex matching, the default phrases are no longer read as patterns: "..." deleted every
+  answer of three letters (117).
+* The advice in Settings on the silence threshold said to raise it where it has to be
+  lowered (116).
+* Full screen in the reader fills the screen with the reader instead of the app (114).
+* A release builds while its checks run, and the tests run in parallel (113).
+
 ## Wave 16, a first download people can trust (2026-12-23)
 
 * The import dialog fills in the same pattern as the importer, so lines of speakers such as
