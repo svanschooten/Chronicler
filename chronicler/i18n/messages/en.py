@@ -57,6 +57,12 @@ MESSAGES = {
             ),
             "full_stack": "Full Stack",
         },
+        "autostart": {
+            "title": "Start with Windows",
+            "description": (
+                "Opens Chronicler minimized when you sign in, so sharing goes on after a restart."
+            ),
+        },
         "sharing": {
             "title": "Share this workspace",
             "description": (
@@ -574,6 +580,15 @@ MESSAGES = {
             "title": "Setting up your workspace",
             "saved": "Configuration saved to {path}",
         },
+    },
+    "closing": {
+        "title": "This workspace is shared",
+        "message": (
+            "If you close Chronicler, other computers lose their connection. Sharing goes on "
+            "the next time you open it."
+        ),
+        "close": "Close",
+        "minimize": "Minimize",
     },
     "startup": {
         "failed": "Chronicler could not start",

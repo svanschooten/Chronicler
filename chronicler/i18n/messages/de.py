@@ -59,6 +59,13 @@ MESSAGES = {
             ),
             "full_stack": "Vollinstallation",
         },
+        "autostart": {
+            "title": "Mit Windows starten",
+            "description": (
+                "Öffnet Chronicler minimiert, wenn du dich anmeldest, damit die Freigabe nach "
+                "einem Neustart weiterläuft."
+            ),
+        },
         "sharing": {
             "title": "Diesen Arbeitsbereich freigeben",
             "description": (
@@ -601,6 +608,15 @@ MESSAGES = {
             "title": "Arbeitsordner wird eingerichtet",
             "saved": "Konfiguration gespeichert unter {path}",
         },
+    },
+    "closing": {
+        "title": "Dieser Arbeitsbereich ist freigegeben",
+        "message": (
+            "Wenn du Chronicler schließt, verlieren andere Computer die Verbindung. Die "
+            "Freigabe läuft weiter, sobald du Chronicler wieder öffnest."
+        ),
+        "close": "Schließen",
+        "minimize": "Minimieren",
     },
     "startup": {
         "failed": "Chronicler konnte nicht starten",

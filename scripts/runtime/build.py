@@ -281,6 +281,8 @@ def build_launcher(
         "PYAPP_DISTRIBUTION_PIP_AVAILABLE": "1",
         "PYAPP_FULL_ISOLATION": "1",
         "PYAPP_SKIP_INSTALL": "1",
+        # Tells the app which file was started, for "Start with Windows".
+        "PYAPP_PASS_LOCATION": "1",
         "PYAPP_IS_GUI": "1" if variant == "gui" else "0",
         "PYAPP_EXEC_SPEC": f"{LAUNCHER_MODULE}:main",
     }

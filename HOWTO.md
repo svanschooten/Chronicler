@@ -28,7 +28,9 @@ This needs no terminal. Both computers have to be on the same network and run th
 3. On the other computer, open **Settings**, click **Change** under **Connection** and choose **Thin Client**.
 4. Enter the **Server address** and **API key** that the first computer shows. The buttons beside them copy them.
 
-Sharing works as long as Chronicler is open on the first computer, and has to be turned on again after it was closed. **New key** disconnects every other computer.
+Sharing works as long as Chronicler is open on the first computer; it may be minimized. If you close it, it asks first, and shares again the next time you open it. **New key** disconnects every other computer.
+
+To share again after a restart of the computer without opening Chronicler yourself, turn on **Start with Windows**, under the same **Connection**. It opens Chronicler minimized when you sign in. After you moved or updated `Chronicler.exe`, open it once yourself.
 
 If the other computer cannot connect:
 
@@ -306,7 +308,8 @@ in a terminal. "No such file or directory" means the same.
    client has none: the Chronicles are on the server. Each `--config` file can have its own.
 2. If the workspace is inside `AppData`, `.local`, `.config`, `.cache` or a source clone,
    **stop and move it somewhere else first**, or these steps may delete it.
-3. Close Chronicler, and stop any Chronicler server (Ctrl+C in its terminal).
+3. On Windows, turn off **Start with Windows** in **Settings**, if it is on.
+4. Close Chronicler, and stop any Chronicler server (Ctrl+C in its terminal).
 
 If you have set `XDG_DATA_HOME`, `XDG_CACHE_HOME`, `XDG_CONFIG_HOME` or `HF_HOME`, look in
 those places instead of the ones named below.
@@ -352,6 +355,13 @@ is a long number.
 
 **4. The program itself.** Delete the file you downloaded: `Chronicler.exe` and
 `Chronicler-cli.exe` on Windows, `Chronicler` on Linux. Delete any shortcuts you made.
+
+If you deleted it while **Start with Windows** was still on, Windows keeps an entry that no
+longer does anything. This removes it, in a Command Prompt:
+
+```bat
+reg delete HKCU\Software\Microsoft\Windows\CurrentVersion\Run /v Chronicler /f
+```
 
 ### Settings (optional)
 

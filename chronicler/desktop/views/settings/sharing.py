@@ -137,8 +137,10 @@ class SharingCard(ft.Column):
         try:
             if not wanted:
                 await self.sharing.stop()
+                self.sharing.remember(False)
             elif await self._component_ready():
                 await self.sharing.start()
+                self.sharing.remember(True)
         except Exception as error:
             logger.exception("Could not share the workspace")
             self.notify(t("settings.sharing.failed", error=error))
@@ -206,6 +208,8 @@ class SharingCard(ft.Column):
 
     def did_mount(self):
         self._stop_listening = self.sharing.listen(self._changed)
+        if self.sharing.running:
+            self.page.run_task(self.sharing.look_up_addresses)
 
     def will_unmount(self):
         if self._stop_listening is not None:

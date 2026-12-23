@@ -125,7 +125,8 @@ on another machine is the reason server mode exists.
 
 **Share this workspace** in the desktop app listens on every interface too, and has no `--host`.
 Settings says next to the switch that the connection is not encrypted. It is off until the
-user turns it on, and off again at the next start. **New key** replaces the key at once.
+user turns it on. After that the next start shares the same workspace again, until the user
+turns it off; another workspace is not shared because this one was. **New key** replaces the key at once.
 
 ## Uploads
 

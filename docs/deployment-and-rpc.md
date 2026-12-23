@@ -128,6 +128,10 @@ worker, so there is no second process to fight over the workspace's lock.
 - The first free port from 8000 is saved. When it is taken later, another one is used for that
   time, but not saved: the other computers have the first one.
 - `DesktopApp.cleanup` stops sharing before it closes the databases.
+- `share_workspace` in the settings remembers what was shared, and the next start shares it
+  again. It holds the workspace's path, so a different workspace is not shared by accident.
+- While sharing, `window.prevent_close` is on and closing the window asks first.
+- **Start with Windows** is described in [runtime-build.md](runtime-build.md#start-with-windows).
 - A change from another computer shows when a view is opened, or when a task finishes. There
   is no push: see [live-updates.md](live-updates.md).
 

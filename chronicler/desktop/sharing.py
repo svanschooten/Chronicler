@@ -99,6 +99,25 @@ class WorkspaceSharing:
         return self._task is not None
 
     @property
+    def wanted(self) -> bool:
+        """Whether this workspace was being shared when the app was last used."""
+        return self.settings.server.share_workspace == self.db_manager.workspace_path
+
+    def remember(self, shared: bool) -> None:
+        """Whether the next start shares this workspace again. Raises OSError."""
+        workspace = self.db_manager.workspace_path if shared else None
+        if self.settings.server.share_workspace != workspace:
+            self.settings.server.share_workspace = workspace
+            self.settings.save()
+
+    async def look_up_addresses(self) -> None:
+        """They change, and right after signing in there may be no network yet."""
+        found = await asyncio.to_thread(local_addresses)
+        if found != self.addresses:
+            self.addresses = found
+            self._changed()
+
+    @property
     def address(self) -> str | None:
         """The address to show: the one picked before if this computer still has it."""
         picked = self.settings.server.share_address

@@ -242,6 +242,9 @@ class ServerSettings(BaseModel):
     # `server` command has --port.
     share_port: int | None = Field(default=None, ge=1, le=65535)
     share_address: str | None = None
+    # The workspace that was being shared, so the next start shares it again. A path and not a
+    # switch: another workspace must not be shared because this one was.
+    share_workspace: Path | None = None
 
 
 class ExtrasSettings(BaseModel):
