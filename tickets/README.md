@@ -17,10 +17,11 @@ inside. The design of 102-105 is in
 [docs/superpowers/specs/2026-12-22-components-in-settings-design.md](../docs/superpowers/specs/2026-12-22-components-in-settings-design.md).
 Tickets 108-111 came out of downloading 1.2.5 on Windows as a new user would, and 112 was
 found along the way. Ticket 113 came out of the 1.2.6 release.
+Tickets 118-121 came out of a spike into using two computers without a terminal.
 
 ## How to use this list
 
-- **The waves are the recommended order.** Waves 1-17 are done. Within
+- **The waves are the recommended order.** Waves 1-17 are done, wave 18 is open. Within
   a wave, tickets are listed in the order to take them, which is not always numeric.
 - Numbers 001-066 were assigned by importance, then dependencies. Later tickets got the
   next free number, so their numbers say nothing about their order: each sits in the wave
@@ -406,3 +407,13 @@ applying to SignPath needs 108 and 109.
 - [x] [116-L24 The advice on the silence threshold is backwards](116-L24_silence_threshold_advice.md) · low · XS
 
 - [x] [117-M20 Regex matching reads the default phrases as patterns](117-M20_regex_default_phrases.md) · medium · XS
+
+### Wave 18: two computers without a terminal
+
+- [ ] [118-F12 Switch between Full Stack and Thin Client in the app](118-F12_switch_mode_in_the_app.md) · high · S
+
+- [ ] [119-F13 Share this workspace from the desktop app](119-F13_share_this_workspace.md) · high · M
+
+- [ ] [120-F14 Connect with a short code](120-F14_connection_code.md) · medium · M · after 118 and 119
+
+- [ ] [121-F15 Keep sharing after closing the window or restarting](121-F15_keep_sharing.md) · low · S to M · after 119
