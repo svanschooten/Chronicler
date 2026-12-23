@@ -232,14 +232,25 @@ to the client this build ships. It never overrides an `FLET_VIEW_PATH` that is a
 
 ## Where it lives on disk
 
-PyApp unpacks into `~/.local/share/pyapp/chronicler/<id>/<version>` on Linux and the
-equivalent under `%LOCALAPPDATA%` on Windows. The directory is keyed by version, not
-content, so two local builds with the same `__version__` reuse whichever was unpacked
-first - delete it, or bump the version, when testing a rebuild. Components live under the
-platform's user data directory, in `Chronicler/components`.
+`<id>` is a number made from the runtime archive, so a build with another runtime gets
+another one and unpacks into its own folder.
 
-Old versions are not yet removed after an update, and neither is the set a component was
-added to.
+| What | Linux | Windows |
+| ---- | ----- | ------- |
+| The unpacked app | `~/.local/share/pyapp/chronicler/<id>/<version>` | `%LOCALAPPDATA%\pyapp\data\chronicler\<id>\<version>` |
+| A copy of the runtime archive | `~/.cache/pyapp/distributions/<id>` | `%LOCALAPPDATA%\pyapp\cache\distributions\<id>` |
+| PyApp's install lock, an empty file | `~/.cache/pyapp/locks/` | `%LOCALAPPDATA%\pyapp\cache\locks\` |
+| Components | `~/.local/share/Chronicler/components` | `%LOCALAPPDATA%\Chronicler\components` |
+
+The `pyapp` folders are shared with other PyApp applications.
+
+Old versions are not yet removed after an update. Old component sets are, see
+[Cleaning up](#cleaning-up).
+
+`Chronicler self remove` (`Chronicler-cli.exe self remove`) is PyApp's own command. It
+removes only the unpacked app of the build it is run with: not other versions, the archive
+copy, the components or anything of the user's. To remove everything, see
+[Uninstalling](../HOWTO.md#uninstalling).
 
 ## Building locally
 

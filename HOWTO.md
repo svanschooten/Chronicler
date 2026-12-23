@@ -203,3 +203,150 @@ Chronicle, and no absolute paths except in linked-Chronicle records.
 
 `imports/` is scratch space — a staging area for files on their way in — and does not
 need backing up.
+
+---
+
+## Uninstalling
+
+Deleting the Chronicler file is not enough: it leaves hundreds of MB behind. The steps
+below remove them. Do them in this order.
+
+On Windows, paste a path into the address bar of File Explorer and press Enter. If Windows
+says it cannot find the folder, there is nothing to remove there. On Linux, run the commands
+in a terminal. "No such file or directory" means the same.
+
+### Before you start
+
+1. Open **Settings** and write down the folder under **Local workspace**. That is your
+   workspace, where your Chronicles are. Uninstalling does not remove it. For a server, it is
+   the `--workspace` it is started with, or `workspace_path` in its settings file. A thin
+   client has none: the Chronicles are on the server. Each `--config` file can have its own.
+2. If the workspace is inside `AppData`, `.local`, `.config`, `.cache` or a source clone,
+   **stop and move it somewhere else first**, or these steps may delete it.
+3. Close Chronicler, and stop any Chronicler server (Ctrl+C in its terminal).
+
+If you have set `XDG_DATA_HOME`, `XDG_CACHE_HOME`, `XDG_CONFIG_HOME` or `HF_HOME`, look in
+those places instead of the ones named below.
+
+### Remove the app
+
+The `pyapp` folders are shared with other programs. Delete only what is named here, never
+the whole `pyapp` folder.
+
+**1. The copies of the downloaded app.** First see which are Chronicler's. Each folder name
+is a long number.
+
+* Windows: open `%LOCALAPPDATA%\pyapp\data\chronicler` and write down the folder names.
+  Then open `%LOCALAPPDATA%\pyapp\cache\distributions` and delete the files with those names.
+  In `%LOCALAPPDATA%\pyapp\cache\locks`, delete the files whose name starts with
+  `installation-chronicler-`.
+* Linux: list the numbers, then remove each one, putting it in place of `NUMBER`:
+
+  ```bash
+  ls ~/.local/share/pyapp/chronicler
+  rm ~/.cache/pyapp/distributions/NUMBER
+  rm ~/.cache/pyapp/locks/installation-chronicler-*
+  ```
+
+**2. The unpacked app.**
+
+* Windows: open `%LOCALAPPDATA%\pyapp\data` and delete the folder `chronicler`.
+* Linux:
+
+  ```bash
+  rm -r ~/.local/share/pyapp/chronicler
+  ```
+
+**3. The components.**
+
+* Windows: open `%LOCALAPPDATA%\Chronicler` and delete the folder `components`.
+* Linux:
+
+  ```bash
+  rm -r ~/.local/share/Chronicler/components
+  rmdir ~/.local/share/Chronicler
+  ```
+
+**4. The program itself.** Delete the file you downloaded: `Chronicler.exe` and
+`Chronicler-cli.exe` on Windows, `Chronicler` on Linux. Delete any shortcuts you made.
+
+### Settings (optional)
+
+Keep these if you may install Chronicler again. They hold your **API key**, and keys for
+model servers you added, so delete them before you give the machine to someone else.
+
+* Windows: open `%LOCALAPPDATA%\Chronicler\Chronicler` and delete `settings.yaml`,
+  `settings.yaml.bak` and `settings.json`, if they are there. (This is not the `Chronicler`
+  folder in Documents, which holds your Chronicles.) Delete this folder, and the one above
+  it, only if they are empty. Then open `%USERPROFILE%` and delete `.chronicler_config.yaml`
+  and `.chronicler_config.yaml.bak`, if they are there.
+* Linux (`rmdir` removes the folder only if it is empty):
+
+  ```bash
+  rm -f ~/.config/Chronicler/settings.yaml ~/.config/Chronicler/settings.yaml.bak
+  rm -f ~/.config/Chronicler/settings.json
+  rmdir ~/.config/Chronicler
+  rm -f ~/.chronicler_config.yaml ~/.chronicler_config.yaml.bak
+  ```
+
+If you used `--config` or `CHRONICLER_CONFIG_FILE`, delete that file too, and the file beside it
+with the same name plus `.bak`, if it is there. It can hold the same keys.
+
+### Downloaded models and packages (optional)
+
+These folders are shared with other programs.
+
+**Whisper models** are used for transcription. Delete only the folders that start with
+`models--` and have `faster-whisper` in their name. Another program that transcribes may use
+the same ones, and would then download them again.
+
+* Windows: open `%USERPROFILE%\.cache\huggingface\hub` and delete those folders.
+* Linux: list them, then remove each one by its full name:
+
+  ```bash
+  ls ~/.cache/huggingface/hub
+  rm -r ~/.cache/huggingface/hub/models--Systran--faster-whisper-base
+  ```
+
+**pip's cache** keeps a copy of the packages that components were installed from. It is safe
+to delete: Python programs download what they need again. If you use Python yourself, you
+may want to keep it.
+
+* Windows: open `%LOCALAPPDATA%\pip` and delete the folder `cache`.
+* Linux:
+
+  ```bash
+  rm -r ~/.cache/pip
+  ```
+
+### Your Chronicles
+
+> **Warning: the workspace holds every Chronicle, with its transcripts and recordings.
+> Deleting them cannot be undone.** You do not need to delete them to uninstall Chronicler.
+
+If you are sure you no longer want any of it, [copy what you want to keep](#backing-up).
+The workspace may be a folder that holds other files too, such as Documents, so **delete
+only what Chronicler put there**, not the whole folder:
+
+* the folders `chronicles`, `imports` and `exports`
+* the files `chronicler.db` and `.chronicler.lock`, and `chronicler.db-journal` if it is there
+
+Then delete the workspace folder itself, only if it is now empty. Linked Chronicles are in
+their own folders and stay where they are, unless you put one inside the folders above. If
+you keep files of your own in folders with those names, move them out first.
+
+On Linux, put your workspace in place of `/path/to/workspace`:
+
+```bash
+cd "/path/to/workspace" && rm -rf chronicles imports exports chronicler.db chronicler.db-journal .chronicler.lock
+cd ~ && rmdir "/path/to/workspace"
+```
+
+`rmdir` says "Directory not empty" when other files are left, and leaves them alone.
+
+### A source install
+
+There are no `pyapp` or `components` folders. Delete the clone and its virtual environment,
+after checking that your workspace is not inside them. Then follow the steps for settings,
+models and your Chronicles above. The window program that Flet downloaded is in `.flet` in
+your home folder; other Flet programs use that folder too.
