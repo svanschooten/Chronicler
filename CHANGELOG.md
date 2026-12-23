@@ -27,6 +27,20 @@ holds the problem and its evidence.
 | Audit 1-4 | The code audit's first four waves: tickets 001-028, 067 and 068, see below | 2026-11-10 |
 | Audit 5-11 | Quick fixes, safety and search, progress and restore, then a transcript editor that reads like the transcript: see below | 2026-11-17 |
 
+## Wave 16, a first download people can trust (2026-12-23)
+
+* The import dialog fills in the same pattern as the importer, so lines of speakers such as
+  `Jürgen`, `O'Neil` or `Mary-Ann` no longer end up in the turn of the speaker before them.
+  Transcripts that were already imported are not repaired (112).
+* `Chronicler.exe` and `Chronicler-cli.exe` have an icon and show their name and version in
+  Windows, and the window has Chronicler's icon instead of Flet's (108).
+* `HOWTO.md` says how to uninstall Chronicler and what it leaves behind (109).
+* The README is about getting started, with a screenshot and what to do when Windows warns
+  about the download. Working on the code moved to `CONTRIBUTING.md`, and `HOWTO.md` was
+  corrected against the code (110).
+* The Windows release stays unsigned for now. The ticket says what signing would take, and
+  when to look at it again (111).
+
 ## Wave 15, components without a terminal (2026-12-22)
 
 * Transcription and normalization install `av` 18.1.1. The version before it was withdrawn
