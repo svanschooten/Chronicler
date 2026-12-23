@@ -59,6 +59,7 @@ jobs:
         with:
           python-version: ${{ matrix.python-version }}
 
+      # --basetemp: the default temporary folder is on a slow drive on the Windows runners.
       - name: Run the tests
         shell: bash
         run: pytest -n auto -v --basetemp="$RUNNER_TEMP/pytest" --junitxml=junit.xml --cov=chronicler --cov-report=xml --cov-report=term --cov-fail-under=80

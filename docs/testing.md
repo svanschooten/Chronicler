@@ -112,7 +112,8 @@ pytest -n auto --cov=chronicler --cov-report=term --cov-fail-under=80
 
 `-n auto` (pytest-xdist) spreads the tests over the processor's cores, so a test cannot count
 on another one having run before it, in the same process or at all. Leave it out to use `-s`
-or a debugger.
+or a debugger. CI also passes `--basetemp`: on GitHub's Windows runners the default temporary
+folder is on the slow `C:` drive, and tests running side by side wait for it.
 
 The tests run on Ubuntu and Windows; the other checks run once, on Ubuntu. CI also runs the
 tests with every extra installed from the runtime locks, imports each component on its own,

@@ -27,7 +27,15 @@ about 5 minutes since 1.1.7. More than half of that is compiling the launcher.
 ### proposed fix
 
 1. Build while the checks run. The `release` job, which attaches the files, waits for both.
-2. Run the tests on all cores with `pytest-xdist`.
+2. Run the tests on all cores with `pytest-xdist`, with their files on the fast drive of the
+   Windows runners. Without that second part they mostly wait for the disk:
+
+| Test step | 1.2.6 | On all cores | And on the fast drive |
+| --------- | ----- | ------------ | --------------------- |
+| Windows | 272 s | 208 s | 151 s |
+| Windows, every extra | 222 s | 249 s | 158 s |
+
+One run each, and runners differ from run to run.
 
 Not done: caching the compiled launcher between releases. The checks would still take almost
 as long as the build, and a cache is one more thing that can be stale (106).
