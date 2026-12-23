@@ -384,7 +384,7 @@ applying to SignPath needs 108 and 109.
 
 - [ ] [108-L22 The Windows executables have no icon, and the window shows Flet's](108-L22_windows_icons.md) · low · S
 
-- [ ] [109-D5 Nothing says how to uninstall Chronicler](109-D5_uninstall_instructions.md) · medium · S
+- [x] [109-D5 Nothing says how to uninstall Chronicler](109-D5_uninstall_instructions.md) · medium · S
 
 - [ ] [110-D6 The README is too long, and buries how to get the app](110-D6_shorter_readme.md) · medium · M · after 109
 

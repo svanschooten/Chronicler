@@ -348,6 +348,9 @@ needs PortAudio from the system: `sudo apt install libportaudio2`. See
 [docs/runtime-build.md](docs/runtime-build.md), also for building one locally and for
 cutting a release.
 
+Deleting the downloaded file leaves other files behind. See
+[Uninstalling](HOWTO.md#uninstalling).
+
 The release number lives in `chronicler/__init__.py` and nowhere else — Hatchling reads it
 from there, so a version bump is that one line.
 
