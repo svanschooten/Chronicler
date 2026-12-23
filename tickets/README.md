@@ -386,6 +386,6 @@ applying to SignPath needs 108 and 109.
 
 - [x] [109-D5 Nothing says how to uninstall Chronicler](109-D5_uninstall_instructions.md) · medium · S
 
-- [ ] [110-D6 The README is too long, and buries how to get the app](110-D6_shorter_readme.md) · medium · M · after 109
+- [x] [110-D6 The README is too long, and buries how to get the app](110-D6_shorter_readme.md) · medium · M · after 109
 
 - [ ] [111-A3 Spike: decide whether and how to sign the Windows release](111-A3_spike_code_signing.md) · medium · S

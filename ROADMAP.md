@@ -19,8 +19,7 @@ ticket first.
 
 ## Chronicles
 
-- Tags of your own: add, remove and filter (ticket 066). Tags kept in `project.db` too,
-  so a copied Chronicle keeps them.
+- Tags kept in `project.db` too, so a copied Chronicle keeps them.
 - Title, description and kind travel with a zip export, but a `project.db` copied or
   linked on its own arrives without them.
 - The create dialog does not yet assign speakers, metadata or tags.
@@ -31,12 +30,14 @@ ticket first.
   one ran.
 - Concurrency configured per provider. The worker runs one task at a time.
 - A general per-task CPU timeout. Only regex matching is bounded today.
+- More transcription providers.
 - More AI tasks: analysis, action items, topic extraction, graph analysis.
 - Semantic search and embeddings.
 
-## Export
+## Import and export
 
-- Markdown and DOCX.
+- Additional import formats.
+- Markdown and DOCX export.
 
 ## Server and thin clients
 
@@ -58,6 +59,7 @@ ticket first.
 
 ## Later
 
+- External integrations.
 - Multiple users, permissions, shared Chronicles and conflict handling.
 - Additional client applications. If browser access comes back, Flet's web mode over the
   thin client is the first thing to try (see

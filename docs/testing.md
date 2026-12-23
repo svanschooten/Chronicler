@@ -110,7 +110,10 @@ mypy chronicler tests
 pytest --cov=chronicler --cov-report=term --cov-fail-under=80
 ```
 
-The tests run on Ubuntu and Windows; the other checks run once, on Ubuntu.
+The tests run on Ubuntu and Windows; the other checks run once, on Ubuntu. CI also runs the
+tests with every extra installed from the runtime locks, imports each component on its own,
+and checks that the locks still match `pyproject.toml`; see
+[runtime-build.md](runtime-build.md#locks).
 All of them are blocking, with no per-module exemptions. The rendered UI tests in
 `tests/ui/` are not part of CI: run `scripts/ui_tests.sh` before pushing a change to the
 desktop views. Prefer a narrow `# type: ignore[code]` over widening the configuration. Run `ruff format chronicler tests`

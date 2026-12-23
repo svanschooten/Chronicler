@@ -1,11 +1,12 @@
 # Chronicler documentation
 
-Chronicler's code carries no explanatory comments. Everything that would once have
-been an inline comment — why a thing is built the way it is, what breaks if you change
-it, which bug a line exists to prevent — lives here instead.
+These pages hold the longer explanations: why a thing is built the way it is, what
+breaks if you change it, and which bug a line exists to prevent. The code itself has
+docstrings and short comments, for what matters right where it stands, and they often point
+here.
 
-If you are about to write a comment explaining *why*, add it to the relevant page
-below and leave the code clean.
+If an explanation needs more than a few lines, add it to the relevant page below and keep
+the comment short.
 
 ## Pages
 
@@ -45,7 +46,8 @@ Proposals that are not yet built are tickets, in [tickets/](../tickets/README.md
 
 ## Related documents in the repository root
 
-* [README.md](../README.md) — what Chronicler is, and how to run it
+* [README.md](../README.md) — what Chronicler is, and how to download and start it
+* [CONTRIBUTING.md](../CONTRIBUTING.md) — running from source and working on the code
 * [ARCHITECTURE.md](../ARCHITECTURE.md) — the service architecture at a high level
 * [HOWTO.md](../HOWTO.md) — practical operator guides
 * [CHANGELOG.md](../CHANGELOG.md) — what landed, sprint by sprint and wave by wave

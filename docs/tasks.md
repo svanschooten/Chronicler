@@ -81,6 +81,19 @@ it to `WORKING` in the same session. It is not a compare-and-swap: only one proc
 open a workspace and one coroutine runs its worker, so nothing else claims at the same
 time.
 
+## Interrupted tasks
+
+A task can be left `WORKING` with nothing running it: the process crashed or was killed, or
+its final status write was still locked after `STATUS_WRITE_TIMEOUT`. Only one process can
+open a workspace, so any `WORKING` row the worker finds when it starts is one of these.
+
+`run_forever` first calls `recover_interrupted()`, and claims nothing until that has worked
+once. Each such task goes back to `PENDING`, with "Interrupted before finishing" as its error.
+This costs an attempt, so a task with none left becomes `FAILED`: one that takes the process
+down every time would otherwise run on every start. For a task failed this way, its
+`register_cleanup` hook runs, since its handler never saw the failure, and a
+`TaskCompletedEvent` is published.
+
 ## Worker wiring
 
 `build_worker_manager` is the one place that maps `TaskType` to handler methods. Both
