@@ -15,10 +15,11 @@ and their line numbers refer to that commit.
 Tickets 101-105 came out of using 1.2.4, the first release without the optional features
 inside. The design of 102-105 is in
 [docs/superpowers/specs/2026-12-22-components-in-settings-design.md](../docs/superpowers/specs/2026-12-22-components-in-settings-design.md).
+Tickets 108-111 came out of downloading 1.2.5 on Windows as a new user would.
 
 ## How to use this list
 
-- **The waves are the recommended order.** Waves 1-14 are done and wave 15 is open. Within
+- **The waves are the recommended order.** Waves 1-15 are done and wave 16 is open. Within
   a wave, tickets are listed in the order to take them, which is not always numeric.
 - Numbers 001-066 were assigned by importance, then dependencies. Later tickets got the
   next free number, so their numbers say nothing about their order: each sits in the wave
@@ -57,6 +58,8 @@ Merged tickets are left in for context.
 | Desktop shell | 007 → 027 → 041 | Same parts of `desktop/app.py`. Schedule 041 alone, because it conflicts with most open desktop work |
 | Runtime locks | 016, 067, then 035, 101 | Each regenerates `scripts/runtime/locks/`. Merge one, then regenerate on top of it |
 | CI workflow | 004 → 005 → 044 | Same file |
+| Release build | 106 → 108 | Same function in `scripts/runtime/build.py` |
+| User documentation | 109 → 110 | Same parts of `README.md` and `HOWTO.md` |
 | Release workflow | 081 → 088 → 059 | Same file |
 | Database manager | 090 → 091 → 095 | Same parts of `core/database_manager.py`. 095 moves the code the others change |
 | RPC server | 090 → 092 → 093 → 097 | Same file, `core/rpc.py`: `/upload` and the key check |
@@ -372,3 +375,17 @@ Released together as 1.2.5. 106 and 107 were found along the way.
 - [x] [106-M18 Building the release twice keeps the first runtime](106-M18_stale_runtime_in_rebuild.md) · medium · XS
 
 - [x] [107-F11 Say when an installed component is out of date, and update it](107-F11_update_components.md) · medium · S · after 105
+
+### Wave 16: a first download people can trust
+
+What someone new sees: the file, the warning, the README and how to get rid of it all. 111 is
+a spike: it ends in a decision and new tickets, not in code. It can start at any time, but
+applying to SignPath needs 108 and 109.
+
+- [ ] [108-L22 The Windows executables have no icon, and the window shows Flet's](108-L22_windows_icons.md) · low · S
+
+- [ ] [109-D5 Nothing says how to uninstall Chronicler](109-D5_uninstall_instructions.md) · medium · S
+
+- [ ] [110-D6 The README is too long, and buries how to get the app](110-D6_shorter_readme.md) · medium · M · after 109
+
+- [ ] [111-A3 Spike: decide whether and how to sign the Windows release](111-A3_spike_code_signing.md) · medium · S
