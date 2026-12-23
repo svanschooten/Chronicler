@@ -9,7 +9,7 @@ When you run Chronicler for the first time without a configuration file, a confi
 - **Desktop** (`python -m chronicler`, or double-clicking the packaged app) shows the setup wizard **in the window**. It covers the two modes a desktop window runs in — Full Stack and Thin Client — and asks for your language first, so the rest of the wizard is in it.
 - **Server** (`python -m chronicler server`) is set up with flags or environment variables, so it can start under Docker or systemd. In a terminal it asks for a missing workspace.
 
-The packaged desktop build is windowless and has no console to read from, which is why desktop setup happens on screen. To run a server from a release, first run `./Chronicler components install server`, then `./Chronicler server`. On Windows, use `Chronicler-cli.exe` for both.
+The packaged desktop build is windowless and has no console to read from, which is why desktop setup happens on screen. To run a server from a release, first run `./Chronicler components install server`, then `./Chronicler server`. On Windows, use `Chronicler-cli.exe` for both. The commands below are written for a source install: with a release, put `./Chronicler` where they say `python -m chronicler`.
 
 ### Running as Full Stack (Local)
 
@@ -31,6 +31,7 @@ CHRONICLER_WORKSPACE_PATH=/srv/chronicler CHRONICLER_API_KEY="$KEY" python -m ch
 1. The workspace is required. In a terminal, leaving it out asks for it; without one, the server exits and names the flag.
 2. The API key is required by any Thin Client connecting to this server. Leave it out and one is generated and printed once.
 3. Values from flags are saved; values from the environment are used but not written to the file.
+4. It listens on port 8000, or the one given with `--port`.
 
 The server listens on all interfaces over plain HTTP, so the key travels unencrypted. That
 is fine on a network you trust. Anywhere else, bind it to loopback with
@@ -48,12 +49,16 @@ is fine on a network you trust. Anywhere else, bind it to loopback with
 
 ## Configuration File Locations
 
-Chronicler looks for configuration in the following locations:
+Settings are kept apart from your Chronicles. Chronicler reads the first of these that
+exists:
 
-1. `~/.chronicler_config.yaml` (Recommended)
-2. OS-specific configuration directory (e.g., `~/.config/Chronicler/settings.yaml` on Linux).
+1. `.chronicler_config.yaml` in your home directory.
+2. `settings.yaml` in the system's configuration directory: `~/.config/Chronicler/` on Linux,
+   `%LOCALAPPDATA%\Chronicler\Chronicler\` on Windows.
+3. `settings.json` in that same directory, from old versions.
 
-You can manually edit these files to change your settings.
+Changes are saved to `.chronicler_config.yaml` if it exists, and otherwise to `settings.yaml`.
+You can edit these files by hand.
 
 ### Using a specific config file
 
@@ -95,16 +100,51 @@ dark_mode: true
 The older spellings `desktop:full_stack` and `desktop:thin_client` still load. A config saved before `mode` existed still works — the
 mode is inferred from whether a workspace path or a server URL is present.
 
-Chronicler validates the configuration against the mode it is starting in. If you
-hand-edit this file into an inconsistent state, the desktop wizard asks about the specific
-gap, and the server names the flag that fills it.
+Chronicler checks the configuration against the mode it is starting in. If something the
+mode needs is missing, the desktop shows the setup wizard again, filled in with what it has,
+and the server asks for the workspace or names the flag that fills the gap.
+
+---
+
+## Command Line
+
+```bash
+python -m chronicler [desktop|server] [options]
+```
+
+The mode is `desktop` when you leave it out. The desktop starts as Full Stack or Thin Client,
+depending on the configuration.
+
+| Option | What it does |
+| ------ | ------------ |
+| `-h`, `--help` | Show the help message |
+| `-v`, `--verbose` | Log debug messages |
+| `--config PATH` | Read and write the configuration at `PATH`; see [Using a specific config file](#using-a-specific-config-file) |
+| `--host HOST` | Server only: the address to listen on (default `0.0.0.0`) |
+| `--port PORT` | Server only: the port to listen on (default `8000`) |
+| `--workspace PATH` | Server only: the workspace folder; saved to the configuration |
+| `--api-key KEY` | Server only: the key Thin Clients must send; saved to the configuration |
 
 ---
 
 ## Enabling Optional Features
 
-Five features need extra dependencies, so a default install stays small. Install the
-ones you use, for example:
+Some features need extra packages, so that the basic app stays small. Without them, the
+feature says what is missing, and the desktop offers to install it where it can.
+
+**A release** installs them as *components*: under **Settings > Optional components**, where
+you can also remove them. For a server, or without a window, use the command line:
+
+```bash
+./Chronicler components install transcription normalization server
+./Chronicler components remove normalization
+./Chronicler components where
+```
+
+On Windows use `Chronicler-cli.exe` instead of `./Chronicler`. The components are
+`transcription`, `normalization`, `recording` and `server`.
+
+**A source install** uses pip extras, for example:
 
 ```bash
 pip install -e ".[server,transcription]"
@@ -112,17 +152,16 @@ pip install -e ".[server,transcription]"
 
 | Extra | Needed for |
 | ----- | ---------- |
-| `server` | `python -m chronicler server` (FastAPI, Uvicorn, multipart upload support) |
+| `server` | Running as a server (FastAPI, Uvicorn, multipart upload support) |
 | `transcription` | `TRANSCRIBE` tasks (faster-whisper) |
 | `normalization` | `NORMALIZE` tasks (PyAV and numpy; already present with `transcription`) |
 | `llm` | Summaries with a local `.gguf` model (llama-cpp-python); not needed for a model server |
 | `recording` | Recording a source in the app (sounddevice) |
 
-Without an extra, the feature that needs it fails with an explanatory error rather than
-crashing, and the desktop offers to install it where it can. The transcription model
-itself is downloaded on the first real transcription, not at startup — so expect the
-first one to take noticeably longer than later ones. See
-[docs/optional-extras.md](docs/optional-extras.md).
+`llm` is for source installs only. Recording on Linux also needs PortAudio from the system:
+`sudo apt install libportaudio2`. The transcription model itself is downloaded on the first
+real transcription, not at startup, so expect the first one to take noticeably longer than
+later ones. See [docs/optional-extras.md](docs/optional-extras.md).
 
 ---
 
@@ -131,23 +170,27 @@ first one to take noticeably longer than later ones. See
 The transcript importer is regex-driven, so most exported formats can be read without
 pre-processing. In the Import Transcript dialog:
 
-* **Line Regex** — must match one transcript line, with capture groups for the parts you
-  want. The default (`^([\w .'-]+?)\s*:(.*)$`) handles `Alice: hello`, including
-  non-ASCII names like `Jürgen`. Lines before the first speaker are dropped and logged.
-  Names may contain `.`, `'` and `-`, so a wrapped line like `Step 1. Do this: now`
-  starts a new turn; use a custom pattern if your text wraps that way.
-* **Speaker Group Index** / **Text Group Index** — which capture groups hold the speaker
+* **Line pattern** — must match one transcript line, with capture groups for the parts you
+  want. The dialog fills in `^([A-Za-z0-9 _]+)\s*:(.*)$`, which handles `Alice: hello` but
+  not a name like `Jürgen`. Empty the field to use the built-in pattern,
+  `^([\w .'-]+?)\s*:(.*)$`, which does; the group fields are then not used. A line that
+  does not match continues the turn above it, and lines before the first speaker are dropped
+  and logged. In the built-in pattern names may contain `.`, `'` and `-`, so a wrapped line
+  like `Step 1. Do this: now` starts a new turn; use your own pattern if your text wraps that
+  way.
+* **Speaker group index** / **Text group index** — which capture groups hold the speaker
   and the text.
-* **Timestamp Group Index** — optional. Set it if your format carries a timestamp, e.g.
+* **Timestamp group index** — optional. Set it if your format carries a timestamp, e.g.
   group `1` for `^\[(\d\d:\d\d:\d\d)\] ([A-Za-z]+):\s*(.*)$` with speaker `2` and text
-  `3`. Leave it blank and lines get sequential synthetic positions instead, which is why
-  a text-imported Chronicle shows no duration.
+  `3`. Leave it blank and lines only get their order, so the transcript cannot be exported
+  as subtitles.
 
-Timestamps are accepted as `HH:MM:SS`, `MM:SS`, and with a fractional-seconds suffix.
+Timestamps are accepted as `HH:MM:SS` or `MM:SS`, also with a fraction of a second. An
+import does not set the Chronicle's duration; you can type it with **Edit chronicle**.
 
-Patterns are checked for catastrophic-backtracking shapes before a task is created, so a
-pattern like `(a+)+$` is rejected up front rather than hanging a worker. Note this is a
-static shape check, not a CPU-time limit.
+A pattern that is not valid, or longer than 500 characters, is refused. A pattern that takes
+more than 5 seconds on one line, or 60 seconds over the whole file, makes the import task
+fail. See [docs/security.md](docs/security.md#regex-safety).
 
 ### Importing a second transcript
 
@@ -168,9 +211,9 @@ Importing audio and transcribing it are separate steps.
    has a transcribe button, which asks which speaker the track belongs to.
 
 One audio source is treated as one speaker's track — there is no diarization yet.
-Transcribing a track replaces only that speaker's existing lines, so other speakers'
-already-transcribed tracks survive. Existing speaker names are offered as a hint; typing
-one exactly reuses that speaker instead of creating a near-duplicate.
+Transcribing a track again replaces only that track's lines, so other tracks survive, also
+those of the same speaker. Existing speaker names are offered; typing one, in any
+capitalisation, reuses that speaker instead of creating a near-duplicate.
 
 Because each track is assumed to be time-aligned with the others (as separate tracks from
 one recording session are), segment timestamps are used as-is and the combined transcript
@@ -180,14 +223,20 @@ interleaves speakers correctly when sorted.
 
 ## Sharing or Relocating a Chronicle
 
-Every Chronicle is a self-contained directory, so moving one is a filesystem operation:
+Chronicler stores plain files and folders and has no sync or backup of its own, so use what
+you already trust: Dropbox, OneDrive, Nextcloud or ownCloud, a network share, a NAS, an
+external drive or manual copies. A whole workspace can live in a synced folder, but read the
+[warnings in the README](README.md#before-you-share-a-workspace) first.
+
+Every Chronicle is a self-contained directory, so you can share one without the rest of the
+workspace:
 
 * **Copy or archive** `chronicles/<chronicle-id>/` and it takes its transcript, speakers
   and audio sources with it. It will be migrated to the current schema the first time it
   is opened.
 * **Link an existing Chronicle** with **Import → Link External Chronicle** and pick its
   `project.db`. Chronicler records the path rather than copying the file, and the
-  Chronicle is titled after its containing directory.
+  Chronicle is titled after its containing directory. A Thin Client does not offer this.
 
 A linked Chronicle's data stays where you put it — deleting it from Chronicler removes
 the workspace's record of it and never touches the external file. Deleting a normal
