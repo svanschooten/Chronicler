@@ -289,7 +289,8 @@ model servers you added, so delete them before you give the machine to someone e
   rm -f ~/.chronicler_config.yaml ~/.chronicler_config.yaml.bak
   ```
 
-If you used `--config` or `CHRONICLER_CONFIG_FILE`, delete that file too.
+If you used `--config` or `CHRONICLER_CONFIG_FILE`, delete that file too, and the file beside it
+with the same name plus `.bak`, if it is there. It can hold the same keys.
 
 ### Downloaded models and packages (optional)
 
