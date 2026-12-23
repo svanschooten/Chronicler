@@ -6,6 +6,7 @@ Before Chronicler starts it puts the installed components on the import path. Th
 docs/runtime-build.md.
 """
 
+import os
 import sys
 import threading
 import time
@@ -52,6 +53,7 @@ def where() -> int:
 
     print(f"prefix={sys.prefix}")
     print(f"executable={sys.executable}")
+    print(f"launcher={os.environ.get('PYAPP')}")
     print(f"flet_client={packaged_flet_client()}")
     print(f"components={components.active_dir()}")
     if components.outdated():

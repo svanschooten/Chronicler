@@ -252,6 +252,13 @@ async def test_start_shows_a_workspace_from_a_newer_chronicler_on_the_startup_sc
     assert any("Update Chronicler" in text for text in shown)
 
 
+def test_a_startup_failure_restores_a_minimized_window(page):
+    page.window.minimized = True
+    desktop_main.show_startup_failure(page, dark_mode=True, message="connection refused")
+
+    assert page.window.minimized is False
+
+
 def test_show_startup_failure_names_the_reason(page):
     desktop_main.show_startup_failure(page, dark_mode=True, message="connection refused")
 

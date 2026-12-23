@@ -7,6 +7,7 @@ from chronicler.core import extras
 from chronicler.core.config import Mode, Settings
 from chronicler.core.config_sections import WHISPER_MODEL_SIZES, language_choices
 from chronicler.core.models import ModelCheck
+from chronicler.desktop import autostart
 from chronicler.desktop.component_installs import ComponentInstalls, State
 from chronicler.desktop.picking import attach_picker, detach_picker
 from chronicler.desktop.reveal import describe_desktop_integration_error
@@ -170,6 +171,15 @@ class SettingsView(ft.Column):
                     self.colors,
                     self.setting_card,
                     self.show_snackbar,
+                )
+            )
+        # A thin client has nothing to share, but has to be able to turn it off again.
+        if autostart.command() is not None and (self.sharing is not None or autostart.is_on()):
+            controls.append(
+                self.setting_card(
+                    t("settings.autostart.title"),
+                    t("settings.autostart.description"),
+                    ft.Switch(value=autostart.is_on(), on_change=self._autostart_toggled),
                 )
             )
         if self.is_thin_client:
@@ -558,6 +568,18 @@ class SettingsView(ft.Column):
         if await self.apply("workspace_path", chosen):
             self.workspace_text.value = t("settings.workspace.changed", path=chosen)
             repaint(self.workspace_text)
+
+    async def _autostart_toggled(self, e) -> None:
+        try:
+            if e.control.value:
+                autostart.turn_on()
+            else:
+                autostart.turn_off()
+        except OSError as error:
+            logger.exception("Could not change starting with Windows")
+            self.show_snackbar(t("settings.save_failed", error=error))
+            e.control.value = not e.control.value
+            repaint(self)
 
     def show_snackbar(self, message: str):
         if on_screen(self):

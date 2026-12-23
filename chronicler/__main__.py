@@ -55,6 +55,12 @@ def main():
         ),
     )
 
+    parser.add_argument(
+        "--minimized",
+        action="store_true",
+        help="Open the desktop window minimized. Used when Chronicler starts with Windows.",
+    )
+
     args = parser.parse_args()
 
     log_level = logging.DEBUG if args.verbose else logging.INFO
@@ -92,7 +98,7 @@ def main():
 
     from chronicler.desktop.main import run_desktop
 
-    run_desktop()
+    run_desktop(minimized=args.minimized)
 
 
 def require_server_extra() -> None:

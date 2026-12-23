@@ -212,6 +212,25 @@ The taskbar may still show Flet's for a moment at startup.
 
 Explorer caches icons: rename a new build, or look at it in a new folder.
 
+## Start with Windows
+
+The switch in Settings writes one value, `Chronicler`, under
+`HKCU\Software\Microsoft\Windows\CurrentVersion\Run` (`desktop/autostart.py`). It is for this user
+only and needs no administrator. It runs the executable with `--minimized`, and with
+`--config` when that was used.
+
+The path has to be that of the launcher. `pythonw.exe` is in a folder that changes with every
+version, so `build.py` sets `PYAPP_PASS_LOCATION`, and PyApp passes the path of the file that was
+started in `PYAPP`. Releases up to 1.2.6 pass only `1`, and there the switch is not shown.
+Nor is it from source, or from `Chronicler-cli.exe`, which would open a console window.
+
+An update is a new file, and a user can move the old one. Windows then finds nothing at the
+old path and says nothing, so every start corrects an existing entry. The new file has to be
+opened once by hand.
+
+There is one entry, for one configuration. A Chronicler with another `--config` shows the switch
+off and does not touch the entry, until the user turns the switch on there.
+
 ## The desktop has no console
 
 `pythonw.exe` has no `sys.stdin`, `sys.stdout` or `sys.stderr`, and a Linux binary started

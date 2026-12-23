@@ -59,6 +59,13 @@ MESSAGES = {
             ),
             "full_stack": "Vollinstallation",
         },
+        "autostart": {
+            "title": "Mit Windows starten",
+            "description": (
+                "Öffnet Chronicler minimiert, wenn du dich anmeldest, damit die Freigabe nach "
+                "einem Neustart weiterläuft."
+            ),
+        },
         "sharing": {
             "title": "Diesen Arbeitsbereich freigeben",
             "description": (
@@ -93,6 +100,12 @@ MESSAGES = {
             "copy_failed": "Kopieren fehlgeschlagen: {error}",
             "failed": "Der Arbeitsbereich konnte nicht freigegeben werden: {error}",
             "on": "Im Netzwerk freigegeben",
+            "not_now": "Zurzeit nicht freigegeben",
+            "not_now_description": (
+                "Dieser Arbeitsbereich war freigegeben, und Chronicler gibt ihn beim nächsten "
+                "Start wieder frei. Schalte oben ein, um es jetzt zu versuchen."
+            ),
+            "forget": "Nicht mehr freigeben",
         },
         "transcription": {
             "title": "Standardwerte für Transkription",
@@ -605,6 +618,15 @@ MESSAGES = {
             "title": "Arbeitsordner wird eingerichtet",
             "saved": "Konfiguration gespeichert unter {path}",
         },
+    },
+    "closing": {
+        "title": "Dieser Arbeitsbereich ist freigegeben",
+        "message": (
+            "Wenn du Chronicler schließt, verlieren andere Computer die Verbindung. Die "
+            "Freigabe läuft weiter, sobald du Chronicler wieder öffnest."
+        ),
+        "close": "Schließen",
+        "minimize": "Minimieren",
     },
     "startup": {
         "failed": "Chronicler konnte nicht starten",

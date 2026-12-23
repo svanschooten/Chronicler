@@ -98,8 +98,12 @@ def smoke(binary: Path, cache: Path) -> None:
         print(f"{launch} launch took {time.monotonic() - started:.2f}s")
 
     step("runtime layout")
-    if "flet_client=None" in run(binary, "components", "where"):
+    where = run(binary, "components", "where")
+    if "flet_client=None" in where:
         raise SystemExit("The runtime did not find the Flet client it ships")
+    # "Start with Windows" needs it.
+    if f"launcher={binary.resolve()}" not in where:
+        raise SystemExit("The runtime does not know which file was started")
 
     step("component install")
     run(binary, "components", "install", *COMPONENTS)

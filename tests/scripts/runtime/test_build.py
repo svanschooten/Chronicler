@@ -42,6 +42,8 @@ use std::{env, fs};
 fn main() {
     fs::copy(env::var("PYAPP_DISTRIBUTION_PATH").unwrap(), "src/embed/distribution").unwrap();
     println!("cargo:rustc-env=IS_GUI={}", env::var("PYAPP_IS_GUI").unwrap());
+    // Ticket 120: "Start with Windows" needs to know which file was started.
+    assert_eq!(env::var("PYAPP_PASS_LOCATION").unwrap(), "1");
 }
 """
 

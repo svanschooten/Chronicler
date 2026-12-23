@@ -4,8 +4,9 @@ import asyncio
 import signal
 import socket
 from contextlib import closing
-from unittest.mock import MagicMock
+from unittest.mock import AsyncMock, MagicMock
 
+import flet as ft
 import httpx
 import pytest
 import pytest_asyncio
@@ -13,6 +14,7 @@ import pytest_asyncio
 from chronicler.core.config import Mode, Settings
 from chronicler.core.handshake import HandshakeError, Refusal, perform_handshake
 from chronicler.core.services.services import remote_services
+from chronicler.desktop import app as app_module
 from chronicler.desktop import sharing as sharing_module
 from chronicler.desktop.app import DesktopApp
 from chronicler.desktop.runtime import build_runtime
@@ -219,6 +221,146 @@ def test_a_thin_client_has_nothing_to_share(isolated_config):
     settings = Settings(server_url="http://x", server_api_key="k", mode=Mode.THIN_CLIENT)
 
     assert DesktopApp(build_runtime(settings)).sharing is None
+
+
+# -- the next start (ticket 120) ----------------------------------------------
+
+
+@pytest.fixture
+def window(app, sharing):
+    """The app with a window, as `run` leaves it."""
+    app.page = MagicMock()
+    app.page.window.destroy = AsyncMock()
+    app.page.window.to_front = AsyncMock()
+    app.page.window.minimized = False
+    sharing.listen(app._on_sharing_changed)
+    return app.page.window
+
+
+def press_close():
+    return MagicMock(type=ft.WindowEventType.CLOSE)
+
+
+def answer(monkeypatch, choice) -> AsyncMock:
+    asked = AsyncMock(return_value=choice)
+    monkeypatch.setattr(app_module, "ask_choice", asked)
+    return asked
+
+
+def test_only_the_workspace_that_was_shared_is_shared_again(sharing, tmp_path):
+    assert not sharing.wanted
+    sharing.remember(True)
+    assert sharing.wanted
+    assert Settings().server.share_workspace == tmp_path
+
+    sharing.settings.server.share_workspace = tmp_path / "another"
+    assert not sharing.wanted
+
+    sharing.remember(False)
+    assert Settings().server.share_workspace is None
+
+
+def test_what_could_not_be_remembered_is_saved_by_the_next_try(sharing, monkeypatch):
+    with monkeypatch.context() as broken:
+        broken.setattr(Settings, "save", MagicMock(side_effect=OSError("disk full")))
+        with pytest.raises(OSError):
+            sharing.remember(True)
+
+    sharing.remember(True)
+    assert Settings().server.share_workspace == sharing.db_manager.workspace_path
+
+
+@pytest.mark.asyncio
+async def test_closing_the_app_does_not_forget_it(app, sharing):
+    await sharing.start()
+    sharing.remember(True)
+    await app.cleanup(None)
+
+    assert sharing.wanted
+
+
+@pytest.mark.asyncio
+async def test_it_is_shared_again_or_says_why_not(app, sharing, window, monkeypatch):
+    app._notify = MagicMock()
+    sharing.remember(True)
+    window.minimized = True
+    await app._share_again()
+    assert sharing.running
+    assert window.minimized is True
+    app._notify.assert_not_called()
+
+    await sharing.stop()
+    monkeypatch.setattr(sharing, "start", AsyncMock(side_effect=SharingError("no port")))
+    await app._share_again()
+    assert "no port" in app._notify.call_args[0][0]
+    assert window.minimized is False, "or nobody sees it"
+
+
+@pytest.mark.asyncio
+async def test_it_is_not_shared_again_when_turned_off_in_the_meantime(app, sharing):
+    app._notify = MagicMock()
+    await app._share_again()
+
+    assert not sharing.running
+    app._notify.assert_not_called()
+
+
+@pytest.mark.asyncio
+async def test_a_minimized_window_is_restored_before_it_asks(app, sharing, window, monkeypatch):
+    seen = []
+
+    async def ask(*_args, **_options):
+        seen.append(window.minimized)
+        return "cancel"
+
+    monkeypatch.setattr(app_module, "ask_choice", ask)
+    await sharing.start()
+    window.minimized = True
+    await app._on_window_event(press_close())
+
+    assert seen == [False]
+    window.to_front.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_the_window_only_holds_back_while_sharing(sharing, window):
+    await sharing.start()
+    assert window.prevent_close is True
+    await sharing.stop()
+    assert window.prevent_close is False
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("choice", ["cancel", "minimize", "close"])
+async def test_closing_the_window_asks_first(app, sharing, window, monkeypatch, choice):
+    asked = answer(monkeypatch, choice)
+    await sharing.start()
+
+    await app._on_window_event(press_close())
+
+    asked.assert_awaited_once()
+    assert sharing.running is (choice != "close")
+    assert window.minimized is (choice == "minimize")
+    assert window.destroy.await_count == (choice == "close")
+
+
+@pytest.mark.asyncio
+async def test_other_window_events_ask_nothing(app, sharing, window, monkeypatch):
+    asked = answer(monkeypatch, "close")
+    await sharing.start()
+    await app._on_window_event(MagicMock(type=ft.WindowEventType.RESIZE))
+
+    asked.assert_not_awaited()
+
+
+@pytest.mark.asyncio
+async def test_a_window_that_shares_nothing_closes_without_a_question(app, window, monkeypatch):
+    """The switch can go off between the click and the event."""
+    asked = answer(monkeypatch, "cancel")
+    await app._on_window_event(press_close())
+
+    asked.assert_not_awaited()
+    window.destroy.assert_awaited_once()
 
 
 # -- addresses ----------------------------------------------------------------

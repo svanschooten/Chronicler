@@ -24,6 +24,16 @@ def test_main_default_mode():
         mock_run_desktop.assert_called_once()
 
 
+def test_starting_with_windows_opens_a_minimized_window():
+    with (
+        patch("sys.argv", ["chronicler", "--minimized"]),
+        patch("chronicler.desktop.main.run_desktop") as run_desktop,
+    ):
+        main()
+
+        run_desktop.assert_called_once_with(minimized=True)
+
+
 def test_main_server_mode():
     with (
         patch("sys.argv", ["chronicler", "server"]),

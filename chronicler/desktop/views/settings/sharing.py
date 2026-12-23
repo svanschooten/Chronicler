@@ -58,6 +58,15 @@ class SharingCard(ft.Column):
         ]
         if self.sharing.running:
             rows.append(self._details())
+        elif self.sharing.wanted and not self._working:
+            # The switch is off already, so it cannot stop the next start from sharing.
+            rows.append(
+                self.card(
+                    t("settings.sharing.not_now"),
+                    t("settings.sharing.not_now_description"),
+                    ft.TextButton(t("settings.sharing.forget"), on_click=self._forget_clicked),
+                )
+            )
         return rows
 
     def _details(self) -> ft.Container:
@@ -137,14 +146,26 @@ class SharingCard(ft.Column):
         try:
             if not wanted:
                 await self.sharing.stop()
+                self.sharing.remember(False)
             elif await self._component_ready():
                 await self.sharing.start()
+                self.sharing.remember(True)
         except Exception as error:
             logger.exception("Could not share the workspace")
             self.notify(t("settings.sharing.failed", error=error))
         finally:
             self._working = False
             self._changed()
+
+    async def _forget_clicked(self, _event) -> None:
+        try:
+            self.sharing.remember(False)
+        except OSError as error:
+            self.notify(t("settings.save_failed", error=error))
+            return
+        # The start may just be sharing it again.
+        await self.sharing.stop()
+        self._changed()
 
     async def _component_ready(self) -> bool:
         """Whether the server component is there, or was installed after asking."""

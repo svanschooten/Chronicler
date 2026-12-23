@@ -4,6 +4,7 @@ from collections.abc import Awaitable, Callable
 
 import flet as ft
 
+from chronicler.core import extras
 from chronicler.core.config import Mode
 from chronicler.core.models import Chronicle, ModelCheck, TaskStatus
 from chronicler.core.services.services import Services
@@ -12,6 +13,7 @@ from chronicler.core.worker_wiring import build_worker_manager
 from chronicler.core.workers import WorkerManager
 from chronicler.desktop.component_installs import ComponentInstalls, listed_components
 from chronicler.desktop.components.sidebar import Sidebar
+from chronicler.desktop.dialogs import Choice, ask_choice
 from chronicler.desktop.runtime import DesktopRuntime
 from chronicler.desktop.sharing import WorkspaceSharing
 from chronicler.desktop.state import AppState, ViewType
@@ -20,6 +22,7 @@ from chronicler.desktop.views.archive import ArchiveView
 from chronicler.desktop.views.settings import SettingsView
 from chronicler.desktop.views.tasks import TasksView
 from chronicler.desktop.views.transcript import TranscriptView
+from chronicler.i18n import t
 
 logger = logging.getLogger(__name__)
 
@@ -55,6 +58,8 @@ class DesktopApp:
         self.worker_manager: WorkerManager | None = None
         self._worker_task: asyncio.Task | None = None
         self._first_refresh: asyncio.Task | None = None
+        self._sharing_again: asyncio.Task | None = None
+        self._asking_to_close = False
         self.event_bus: TaskEventBus | None = None
         self._unsubscribe_task_events: Callable[[], None] | None = None
 
@@ -88,6 +93,10 @@ class DesktopApp:
         self._maybe_start_worker_manager()
         self._first_refresh = asyncio.create_task(self.refresh_models())
 
+        if self.sharing is not None and self.sharing.wanted:
+            self._sharing_again = asyncio.create_task(self._share_again())
+
+        page.window.on_event = self._on_window_event
         page.on_disconnect = self.cleanup
         page.on_close = self.cleanup
 
@@ -153,6 +162,8 @@ class DesktopApp:
         docs/troubleshooting.md.
         """
         if self.sharing is not None:
+            again, self._sharing_again = self._sharing_again, None
+            await _stop(again)
             # First, so no request of another computer needs what is closed after it.
             await self.sharing.stop()
         if self.worker_manager is not None:
@@ -283,6 +294,60 @@ class DesktopApp:
     def _on_sharing_changed(self) -> None:
         if self.sidebar is not None and self.sharing is not None:
             self.sidebar.set_shared(self.sharing.running)
+        if self.page is not None and self.sharing is not None:
+            self.page.window.prevent_close = self.sharing.running
+            self.page.update()
+
+    async def _share_again(self) -> None:
+        """Shares the workspace as it was before the app closed. Says so if that fails."""
+        assert self.sharing is not None
+        try:
+            if not await asyncio.to_thread(extras.is_available, "server"):
+                raise RuntimeError(extras.missing_message("server"))
+            if not self.sharing.wanted:
+                # Turned off in Settings in the meantime.
+                return
+            await self.sharing.start()
+        except Exception as error:
+            logger.exception("Could not share the workspace again")
+            if self.page is not None:
+                # Started with Windows it is minimized, and nobody would see the message.
+                self.page.window.minimized = False
+                self.page.update()
+            self._notify(t("settings.sharing.failed", error=error))
+
+    async def _on_window_event(self, event: ft.WindowEvent) -> None:
+        """While the workspace is shared, closing the window asks first."""
+        page = self.page
+        if event.type is not ft.WindowEventType.CLOSE or page is None or self._asking_to_close:
+            return
+        self._asking_to_close = True
+        try:
+            choice = "close"
+            if self.sharing is not None and self.sharing.running:
+                # Closed from the taskbar it can be minimized, with the question inside it.
+                page.window.minimized = False
+                page.update()
+                await page.window.to_front()
+                choice = await ask_choice(
+                    page,
+                    t("closing.title"),
+                    t("closing.message"),
+                    [
+                        Choice(t("common.cancel"), "cancel"),
+                        Choice(t("closing.close"), "close"),
+                        Choice(t("closing.minimize"), "minimize", primary=True),
+                    ],
+                    dismissed="cancel",
+                )
+        finally:
+            self._asking_to_close = False
+        if choice == "minimize":
+            page.window.minimized = True
+            page.update()
+        elif choice == "close":
+            await self.cleanup(None)
+            await page.window.destroy()
 
     def _notify(self, message: str) -> None:
         if self.page is not None:

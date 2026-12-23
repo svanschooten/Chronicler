@@ -9,6 +9,7 @@ from chronicler.core import extras
 from chronicler.core.config import Mode, Settings
 from chronicler.desktop.theme import theme_colors
 from chronicler.desktop.views.settings import SettingsView, sharing
+from chronicler.desktop.views.settings import view as view_module
 from chronicler.desktop.views.settings.sharing import SharingCard
 from chronicler.i18n import t
 from tests.chronicler.desktop.controls import find_controls, text_values
@@ -16,7 +17,9 @@ from tests.chronicler.desktop.controls import find_controls, text_values
 
 @pytest.fixture
 def shared():
-    state = MagicMock(running=False, addresses=["192.168.1.10"], address="192.168.1.10")
+    state = MagicMock(
+        running=False, wanted=False, addresses=["192.168.1.10"], address="192.168.1.10"
+    )
     state.settings = Settings(api_key="the-key")
     state.key_is_fixed = False
     state.url_for = lambda address: f"http://{address}:8000"
@@ -34,8 +37,8 @@ def shared():
 @pytest.fixture
 def make_card(shared, attach_page):
     def make(installs=None) -> SharingCard:
-        card = lambda title, text, action, description_control: ft.Row(  # noqa: E731
-            [ft.Text(title), description_control, action]
+        card = lambda title, text, action, description_control=None: ft.Row(  # noqa: E731
+            [ft.Text(title), description_control or ft.Text(text), action]
         )
         built = SharingCard(shared, installs, theme_colors(True), card, MagicMock())  # type: ignore[arg-type]
         attach_page(SharingCard).clipboard.set = AsyncMock()
@@ -78,7 +81,24 @@ async def test_turning_it_on_shows_what_to_enter_on_the_other_computer(
 
     await turn(card, False)
     shared.stop.assert_awaited_once()
+    assert [c.args[0] for c in shared.remember.call_args_list] == [True, False]
     assert "http://192.168.1.10:8000" not in text_values(card)
+
+
+@pytest.mark.asyncio
+async def test_sharing_that_did_not_come_back_can_be_turned_off(make_card, shared):
+    """The switch is off by then, so it cannot do that."""
+    shared.wanted = True
+    shared.remember.side_effect = lambda wanted: setattr(shared, "wanted", wanted)
+    card = make_card()
+    assert t("settings.sharing.not_now") in text_values(card)
+
+    (forget,) = find_controls(card, lambda c: isinstance(c, ft.TextButton))
+    await forget.on_click(None)
+
+    shared.remember.assert_called_once_with(False)
+    shared.stop.assert_awaited_once()
+    assert t("settings.sharing.not_now") not in text_values(card)
 
 
 def test_the_warning_is_there_before_it_is_turned_on(make_card):
@@ -177,3 +197,42 @@ def test_the_settings_page_shows_it_only_with_a_workspace(shared, tmp_path):
 
     assert len(cards(sharing=shared)) == 1
     assert cards() == []
+
+
+@pytest.fixture
+def autostart(monkeypatch):
+    fake = MagicMock()
+    fake.command.return_value = "Chronicler.exe"
+    fake.is_on.return_value = False
+    monkeypatch.setattr(view_module, "autostart", fake)
+    return fake
+
+
+def autostart_switch(attach_page, **options) -> ft.Switch | None:
+    attach_page(SettingsView)
+    view = SettingsView(Settings(mode=Mode.FULL_STACK), **options)
+    found = find_controls(
+        view, lambda c: isinstance(c, ft.Switch) and c.on_change == view._autostart_toggled
+    )
+    return found[0] if found else None
+
+
+@pytest.mark.asyncio
+async def test_starting_with_windows_can_be_switched(shared, autostart, attach_page):
+    switch = autostart_switch(attach_page, sharing=shared)
+    switch.value = True
+    await switch.on_change(MagicMock(control=switch))
+    autostart.turn_on.assert_called_once()
+
+    autostart.turn_off.side_effect = OSError("refused")
+    switch.value = False
+    await switch.on_change(MagicMock(control=switch))
+    assert switch.value is True, "it is still on"
+
+
+def test_starting_with_windows_shows_where_it_makes_sense(shared, autostart, attach_page):
+    assert autostart_switch(attach_page) is None, "a thin client has nothing to share"
+    autostart.is_on.return_value = True
+    assert autostart_switch(attach_page) is not None, "but can turn off what is on"
+    autostart.command.return_value = None
+    assert autostart_switch(attach_page, sharing=shared) is None

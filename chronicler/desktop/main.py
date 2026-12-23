@@ -16,6 +16,7 @@ from chronicler.core.workspace_lock import (
     WorkspaceLockUnavailableError,
     WorkspaceNotWritableError,
 )
+from chronicler.desktop import autostart
 from chronicler.desktop.app import DesktopApp
 from chronicler.desktop.dialogs import confirm
 from chronicler.desktop.runtime import DesktopRuntime, build_runtime
@@ -29,10 +30,17 @@ EMBEDDED_CLIENT_DIR = Path("share") / "flet-client"
 WINDOW_ICON = Path(__file__).resolve().parent / "assets" / "icon.ico"
 
 
-def run_desktop():
+def run_desktop(minimized: bool = False):
     logger.info("Chronicler Desktop starting...")
     use_bundled_flet_client()
-    ft.run(start)
+
+    async def open_window(page: ft.Page) -> None:
+        if minimized:
+            page.window.minimized = True
+            page.update()
+        await start(page)
+
+    ft.run(open_window)
 
 
 def use_bundled_flet_client() -> None:
@@ -78,6 +86,7 @@ async def start(page: ft.Page) -> None:
         page.update()
     extras.refers_to_settings = True
     settings = get_settings()
+    autostart.refresh()
 
     if not settings.validate_for_mode(settings.desktop_mode):
         logger.info("No usable configuration found; starting the setup wizard")
@@ -277,6 +286,8 @@ def show_startup_failure(
     way on that needs no configuration file.
     """
     colors = theme_colors(dark_mode)
+    # Started with Windows it is minimized, and nobody would know. `page.add` below sends it.
+    page.window.minimized = False
     clicked = False
 
     def once(action: Callable[[], Awaitable[None]]):

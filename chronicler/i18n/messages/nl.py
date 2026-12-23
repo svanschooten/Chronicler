@@ -58,6 +58,13 @@ MESSAGES = {
             ),
             "full_stack": "Volledige installatie",
         },
+        "autostart": {
+            "title": "Starten met Windows",
+            "description": (
+                "Opent Chronicler geminimaliseerd als je je aanmeldt, zodat het delen na een "
+                "herstart doorgaat."
+            ),
+        },
         "sharing": {
             "title": "Deze werkruimte delen",
             "description": (
@@ -92,6 +99,12 @@ MESSAGES = {
             "copy_failed": "Kopiëren is mislukt: {error}",
             "failed": "De werkruimte kon niet worden gedeeld: {error}",
             "on": "Gedeeld in je netwerk",
+            "not_now": "Nu niet gedeeld",
+            "not_now_description": (
+                "Deze werkruimte werd gedeeld, en Chronicler deelt hem bij de volgende start "
+                "weer. Zet de schakelaar hierboven aan om het nu te proberen."
+            ),
+            "forget": "Niet meer delen",
         },
         "transcription": {
             "title": "Standaardwaarden transcriptie",
@@ -590,6 +603,15 @@ MESSAGES = {
             "title": "Je werkmap wordt ingericht",
             "saved": "Configuratie opgeslagen in {path}",
         },
+    },
+    "closing": {
+        "title": "Deze werkruimte wordt gedeeld",
+        "message": (
+            "Als je Chronicler sluit, raken andere computers de verbinding kwijt. Het delen "
+            "gaat verder zodra je Chronicler weer opent."
+        ),
+        "close": "Sluiten",
+        "minimize": "Minimaliseren",
     },
     "startup": {
         "failed": "Chronicler kon niet starten",
