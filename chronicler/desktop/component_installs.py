@@ -87,6 +87,11 @@ class ComponentInstalls:
         self._listeners: list[Callable[[], None]] = []
         self._waiting_clicks: set[Hashable] = set()
 
+    @property
+    def busy(self) -> bool:
+        """Whether anything is being installed or removed, or waits for its turn."""
+        return bool(self._tasks)
+
     def status(self, name: str) -> Status:
         return self._statuses[name]
 

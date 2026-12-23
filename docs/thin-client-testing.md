@@ -99,7 +99,7 @@ WSL's IP **changes on restart**, so the `portproxy` rule needs re-adding after a
 
 ```yaml
 server_url: http://192.168.1.20:8000
-api_key: <the server's key>
+server_api_key: <the server's key>
 mode: thin_client
 ```
 
@@ -116,6 +116,9 @@ A thin client verifies its server before showing any UI, with one call:
    wrong API key, raises `HandshakeError`
 2. **Versions must match exactly.** `HandshakeError` on mismatch too, and the desktop shows
    it as a startup error rather than failing later in a confusing way
+
+`HandshakeError.reason` tells an unreachable server, a wrong key and another version apart, so
+the desktop can explain each in the user's language. It gives up after 60 seconds.
 
 Exact version matching is deliberate. The HTTP API is *generated* from the service
 classes, so a signature change on either side silently changes the wire contract; there

@@ -24,6 +24,13 @@ class DesktopRuntime:
     settings: Settings
     http_client: httpx.AsyncClient | None = None
 
+    async def close(self) -> None:
+        """Lets go of the server connection, or of the databases and the workspace's lock."""
+        if self.http_client is not None:
+            await self.http_client.aclose()
+        if self.db_manager is not None:
+            await self.db_manager.close_all()
+
 
 def build_runtime(settings: Settings) -> DesktopRuntime:
     set_locale(settings.ui.locale)
@@ -31,11 +38,11 @@ def build_runtime(settings: Settings) -> DesktopRuntime:
     if settings.desktop_mode is Mode.THIN_CLIENT:
         if not settings.server_url:
             raise ValueError("thin_client mode requires settings.server_url")
-        url = settings.server_url
+        url, key = settings.server_url, settings.key_for_server
         http_client = httpx.AsyncClient(timeout=RPC_TIMEOUT)
-        remote_stager: FileStager = RemoteFileStager(url, settings.api_key, client=http_client)
+        remote_stager: FileStager = RemoteFileStager(url, key, client=http_client)
         return DesktopRuntime(
-            new_services=lambda: remote_services(url, settings.api_key, http_client),
+            new_services=lambda: remote_services(url, key, http_client),
             db_manager=None,
             file_stager=remote_stager,
             settings=settings,

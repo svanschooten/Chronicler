@@ -41,12 +41,14 @@ MESSAGES = {
             "title": "Arbeitsbereich",
             "local": "Lokaler Arbeitsbereich",
             "not_configured": "Nicht eingerichtet",
-            "not_configured_thin": "Nicht eingerichtet (Thin Client)",
+            "not_used_thin": "Wird als Thin Client nicht verwendet.",
             "choose": "Ordner für den Arbeitsbereich wählen",
             "changed": "Arbeitsbereich auf {path} gesetzt. Starten Sie Chronicler neu.",
         },
         "connection": {
             "title": "Verbindung",
+            "change": "Ändern",
+            "components_busy": "Warte, bis die Komponenten installiert oder entfernt sind.",
             "remote_server": "Entfernter Server",
             "service_layer": "Dienstschicht",
             "local_ready": "Lokale Dienste sind bereit.",
@@ -489,6 +491,20 @@ MESSAGES = {
         "next": "Weiter",
         "finish": "Fertigstellen",
         "step": "Schritt {number} von {total}",
+        "changing": {
+            "title": "Verbindung ändern",
+            "subtitle": "Deine jetzige Einrichtung bleibt, bis die neue funktioniert.",
+            "not_moved": (
+                "Dabei werden keine Chronicles verschoben. Sie bleiben auf dem Computer, auf "
+                "dem sie erstellt wurden."
+            ),
+            "task_title": "Eine Aufgabe läuft",
+            "task_running": (
+                "Wenn du die Verbindung änderst, wird sie angehalten. Sie beginnt neu, sobald "
+                "dieser Arbeitsbereich wieder geöffnet wird."
+            ),
+            "switch": "Ändern",
+        },
         "language": {
             "title": "Sprache wählen",
             "description": (
@@ -545,7 +561,11 @@ MESSAGES = {
             ),
             "key_required": "Ein API-Schlüssel ist erforderlich.",
         },
+        "checking": {
+            "title": "Verbindung wird geprüft",
+        },
         "saving": {
+            "failed": "Die Konfiguration konnte nicht gespeichert werden: {error}",
             "title": "Arbeitsordner wird eingerichtet",
             "saved": "Konfiguration gespeichert unter {path}",
         },
@@ -553,14 +573,23 @@ MESSAGES = {
     "startup": {
         "failed": "Chronicler konnte nicht starten",
         "hint": (
-            "Prüfe die Verbindungseinstellungen in deiner Konfigurationsdatei und starte "
-            "Chronicler erneut."
+            "Prüfe, ob Chronicler auf dem anderen Computer läuft und beide im selben Netzwerk "
+            "sind. Versuche es dann erneut."
+        ),
+        "connecting": "Verbindung zu {url} wird hergestellt...",
+        "retry": "Erneut versuchen",
+        "change": "Verbindung ändern",
+        "server_unreachable": "Unter {url} antwortet kein Chronicler-Server.",
+        "server_key": "Der Server unter {url} akzeptiert diesen API-Schlüssel nicht.",
+        "server_version": (
+            "Auf diesem Computer läuft Chronicler {client}, auf dem Server {server}. Beide "
+            "brauchen dieselbe Version: Aktualisiere die ältere."
         ),
         "workspace_locked": (
             "Der Arbeitsbereich unter {path} ist bereits in einem anderen Chronicler-Fenster "
             "oder Server geöffnet."
         ),
-        "workspace_locked_hint": "Schließe diesen zuerst und starte Chronicler dann erneut.",
+        "workspace_locked_hint": "Schließe diesen zuerst und versuche es dann erneut.",
         "workspace_lock_unavailable": (
             "Chronicler konnte den Arbeitsbereich unter {path} nicht sperren: {reason}."
         ),

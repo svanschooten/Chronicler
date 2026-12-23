@@ -44,8 +44,8 @@ ticket first.
 - Push task events to thin clients over Server-Sent Events. The design is in
   [docs/live-updates.md](docs/live-updates.md). Until then the Tasks view polls.
 - Storage management on the server.
-- Switching the connection mode without restarting, and a new workspace folder that
-  applies at once.
+- A workspace folder chosen on its own row in Settings that applies at once. Through
+  Connection > Change it already does.
 
 ## Desktop
 

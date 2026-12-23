@@ -1,7 +1,9 @@
 """The desktop setup wizard, driven the way a user clicks through it."""
 
 import asyncio
+import inspect
 from pathlib import Path
+from typing import Any
 from unittest.mock import MagicMock
 
 import flet as ft
@@ -41,7 +43,11 @@ def click(wizard, label: str) -> None:
         lambda control: isinstance(control, BUTTONS) and control.content == label,
     )
     assert matches, f"no button labelled {label!r} on this step, found: {_button_labels(wizard)}"
-    matches[0].on_click(None)
+    result = matches[0].on_click(None)
+    if inspect.iscoroutine(result):
+        # Works inside and outside a running loop: nothing here waits for anything.
+        with pytest.raises(StopIteration):
+            result.send(None)
 
 
 def choose(wizard, label: str) -> None:
@@ -109,7 +115,8 @@ def test_thin_client_run_writes_a_complete_configuration(wizard):
     saved = Settings()
     assert saved.mode is Mode.THIN_CLIENT
     assert saved.server_url == "http://remote:8000"
-    assert saved.api_key == "the-server-key"
+    assert saved.server_api_key == "the-server-key"
+    assert saved.api_key is None, "119 would offer it as this computer's own key"
     assert saved.workspace_path is None
 
 
@@ -186,7 +193,7 @@ def test_the_remote_step_requires_both_a_url_and_a_key(wizard):
 
     assert url_field.error is None
     assert key_field.error == t("wizard.server.key_required")
-    assert wizard.api_key is None
+    assert wizard.server_api_key == ""
     assert t("wizard.server.title") in text_values(wizard._root), "it must not have advanced"
 
 
@@ -253,11 +260,7 @@ def test_the_step_counter_shortens_for_the_thin_client(wizard):
 # -- switching mode after entering details ------------------------------------
 
 
-def test_switching_to_thin_client_clears_the_workspace(wizard, tmp_path):
-    """
-    A config carrying both a workspace and a server URL is ambiguous - build_runtime()
-    picks full stack whenever a workspace is set, silently ignoring the server.
-    """
+def test_a_workspace_that_was_only_looked_at_is_not_saved(wizard, tmp_path):
     pick_language(wizard)
     choose(wizard, t("wizard.mode.full_stack"))
     fields(wizard)[0].value = str(tmp_path / "workspace")
@@ -422,3 +425,150 @@ def test_a_workspace_that_does_not_exist_yet_is_accepted(wizard, tmp_path):
     click(wizard, t("wizard.next"))
 
     assert wizard.workspace_path == tmp_path / "new"
+
+
+# -- trying it before saving --------------------------------------------------
+
+
+def wizard_with(settings: Settings, refusal: str | None = None, **options):
+    """A wizard whose check answers `refusal`, and remembers in `tried` what it was asked."""
+    page = MagicMock()
+    page.services = []
+    tried: list[Settings] = []
+
+    async def check(candidate: Settings) -> str | None:
+        tried.append(candidate)
+        return refusal
+
+    wizard: Any = FletSetupWizard(page, settings, check, **options)
+    wizard.tried = tried
+    return wizard
+
+
+def enter_server(wizard, url: str = "http://remote:8000", key: str = "theirs") -> None:
+    choose(wizard, t("wizard.mode.thin_client"))
+    fields(wizard)[0].value, fields(wizard)[1].value = url, key
+    click(wizard, t("wizard.finish"))
+
+
+def test_a_refused_server_is_not_saved_and_keeps_what_was_typed(isolated_config, tmp_path):
+    settings = Settings(workspace_path=tmp_path, mode=Mode.FULL_STACK)
+    settings.save()
+    wizard = wizard_with(settings, "nobody answers", changing=True)
+    wizard.show_mode()
+    enter_server(wizard)
+
+    assert "nobody answers" in text_values(wizard._root)
+    assert [field.value for field in fields(wizard)] == ["http://remote:8000", "theirs"]
+    assert settings.mode is Settings().mode is Mode.FULL_STACK
+    assert settings.server_url is None
+
+
+def test_a_refused_workspace_returns_to_the_folder(isolated_config, tmp_path):
+    wizard = wizard_with(Settings(), "in use")
+    wizard.show_language()
+    pick_language(wizard)
+    choose(wizard, t("wizard.mode.full_stack"))
+    fields(wizard)[0].value = str(tmp_path / "ws")
+    click(wizard, t("wizard.next"))
+    click(wizard, t("wizard.finish"))
+
+    assert "in use" in text_values(wizard._root)
+    assert fields(wizard)[0].value == str(tmp_path / "ws")
+    assert Settings().workspace_path is None
+
+
+def test_a_configuration_that_cannot_be_written_changes_nothing(isolated_config, monkeypatch):
+    settings = Settings()
+    wizard = wizard_with(settings, changing=True)
+    wizard.show_mode()
+    monkeypatch.setattr(Settings, "save", MagicMock(side_effect=OSError("disk full")))
+    enter_server(wizard)
+
+    assert any("disk full" in text for text in text_values(wizard._root))
+    assert settings.server_url is None
+
+
+@pytest.mark.parametrize(
+    ("typed", "saved"),
+    [
+        ("192.168.1.10:8000", "http://192.168.1.10:8000"),
+        (" http://pc:8000/ ", "http://pc:8000"),
+        ("https://example.org", "https://example.org"),
+    ],
+)
+def test_an_address_without_a_scheme_works(isolated_config, typed, saved):
+    wizard = wizard_with(Settings(), changing=True)
+    wizard.show_mode()
+    enter_server(wizard, typed)
+
+    assert wizard.tried[0].server_url == Settings().server_url == saved
+
+
+# -- changing it later --------------------------------------------------------
+
+
+def test_switching_to_a_server_and_back_needs_no_typing(isolated_config, tmp_path):
+    settings = Settings(workspace_path=tmp_path, api_key="mine", mode=Mode.FULL_STACK)
+    there = wizard_with(settings, changing=True)
+    there.show_mode()
+    enter_server(there)
+
+    saved = Settings()
+    assert (saved.mode, saved.workspace_path) == (Mode.THIN_CLIENT, tmp_path)
+    assert (saved.api_key, saved.server_api_key) == ("mine", "theirs")
+
+    back = wizard_with(settings, changing=True)
+    back.show_mode()
+    choose(back, t("wizard.mode.full_stack"))
+    assert fields(back)[0].value == str(tmp_path)
+    click(back, t("wizard.finish"))
+
+    saved = Settings()
+    assert saved.mode is Mode.FULL_STACK
+    assert (saved.server_url, saved.server_api_key) == ("http://remote:8000", "theirs")
+    assert saved.api_key == "mine"
+
+
+def test_the_own_key_is_not_offered_for_a_server(isolated_config, tmp_path):
+    settings = Settings(workspace_path=tmp_path, api_key="mine", mode=Mode.FULL_STACK)
+    wizard = wizard_with(settings, changing=True)
+    wizard.show_mode()
+    choose(wizard, t("wizard.mode.thin_client"))
+
+    assert fields(wizard)[1].value == ""
+
+
+def test_a_key_from_the_environment_is_not_written_to_the_file(isolated_config, monkeypatch):
+    monkeypatch.setenv("CHRONICLER_API_KEY", "from-env")
+    settings = Settings(mode=Mode.THIN_CLIENT, server_url="http://old:8000")
+    wizard = wizard_with(settings, changing=True)
+    wizard.show_mode()
+    choose(wizard, t("wizard.mode.thin_client"))
+    assert fields(wizard)[1].value == "from-env"
+    fields(wizard)[0].value = "http://new:8000"
+    click(wizard, t("wizard.finish"))
+
+    assert "from-env" not in settings.save_path().read_text()
+    assert Settings().server_url == "http://new:8000"
+
+
+def test_changing_says_that_chronicles_do_not_move(isolated_config):
+    wizard = wizard_with(Settings(), changing=True)
+    wizard.show_mode()
+
+    assert t("wizard.changing.not_moved") in text_values(wizard._root)
+    assert t("wizard.step", number=1, total=2) in text_values(wizard._root)
+
+
+@pytest.mark.asyncio
+async def test_cancelling_saves_nothing_and_releases_run(isolated_config):
+    wizard = wizard_with(Settings(), changing=True)
+    task = asyncio.ensure_future(wizard.run())
+    await asyncio.sleep(0)
+    click(wizard, t("common.cancel"))
+
+    assert await asyncio.wait_for(task, timeout=1) is False
+    assert wizard.tried == []
+    assert not Settings().save_path().exists()
+    assert wizard.file_picker not in wizard.page.services

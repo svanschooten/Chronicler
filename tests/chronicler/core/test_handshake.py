@@ -1,10 +1,13 @@
+import asyncio
 import logging
 from unittest.mock import AsyncMock
 
+import httpx
 import pytest
 
 from chronicler import __version__
-from chronicler.core.handshake import HandshakeError, perform_handshake
+from chronicler.core import handshake
+from chronicler.core.handshake import HandshakeError, Refusal, perform_handshake
 from chronicler.core.models import ServerInfo
 
 
@@ -67,3 +70,40 @@ class TestPerformHandshake:
             await perform_handshake(_system(ServerInfo(version=__version__)))
 
         assert any("chronicles: unknown" in record.message for record in caplog.records)
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("status", "reason"),
+        [(401, Refusal.KEY), (403, Refusal.KEY), (404, Refusal.UNREACHABLE)],
+    )
+    async def test_a_wrong_key_is_told_apart(self, status, reason):
+        request = httpx.Request("POST", "http://server")
+        error = httpx.HTTPStatusError(
+            "no", request=request, response=httpx.Response(status, request=request)
+        )
+        with pytest.raises(HandshakeError) as excinfo:
+            await perform_handshake(_system(info_error=error))
+
+        assert excinfo.value.reason is reason
+
+    @pytest.mark.asyncio
+    async def test_a_server_that_never_answers_is_given_up_on(self, monkeypatch):
+        monkeypatch.setattr(handshake, "HANDSHAKE_TIMEOUT", 0.01)
+        system = AsyncMock()
+
+        async def never():
+            await asyncio.sleep(30)
+
+        system.get_server_info.side_effect = never
+
+        with pytest.raises(HandshakeError) as excinfo:
+            await perform_handshake(system)
+
+        assert excinfo.value.reason is Refusal.UNREACHABLE
+
+    @pytest.mark.asyncio
+    async def test_another_version_is_named(self):
+        with pytest.raises(HandshakeError) as excinfo:
+            await perform_handshake(_system(ServerInfo(version="9.9.9")))
+
+        assert (excinfo.value.reason, excinfo.value.server_version) == (Refusal.VERSION, "9.9.9")

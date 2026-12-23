@@ -40,12 +40,14 @@ MESSAGES = {
             "title": "Werkruimte",
             "local": "Lokale werkruimte",
             "not_configured": "Niet ingesteld",
-            "not_configured_thin": "Niet ingesteld (thin client)",
+            "not_used_thin": "Niet in gebruik als thin client.",
             "choose": "Kies een werkruimtemap",
             "changed": "Werkruimte ingesteld op {path}. Herstart Chronicler om hem te gebruiken.",
         },
         "connection": {
             "title": "Verbinding",
+            "change": "Wijzigen",
+            "components_busy": "Wacht tot de onderdelen zijn geïnstalleerd of verwijderd.",
             "remote_server": "Externe server",
             "service_layer": "Servicelaag",
             "local_ready": "Lokale services zijn klaar voor gebruik.",
@@ -480,6 +482,19 @@ MESSAGES = {
         "next": "Doorgaan",
         "finish": "Voltooien",
         "step": "Stap {number} van {total}",
+        "changing": {
+            "title": "Verbinding wijzigen",
+            "subtitle": "Je huidige instellingen blijven gelden tot de nieuwe werken.",
+            "not_moved": (
+                "Dit verplaatst geen chronicles. Die blijven op de computer waar ze zijn gemaakt."
+            ),
+            "task_title": "Er loopt een taak",
+            "task_running": (
+                "Als je de verbinding wijzigt, stopt die. De taak begint opnieuw zodra deze "
+                "werkruimte weer wordt geopend."
+            ),
+            "switch": "Wijzigen",
+        },
         "language": {
             "title": "Kies je taal",
             "description": (
@@ -532,7 +547,11 @@ MESSAGES = {
             ),
             "key_required": "Een API-sleutel is verplicht.",
         },
+        "checking": {
+            "title": "Verbinding proberen",
+        },
         "saving": {
+            "failed": "De instellingen konden niet worden opgeslagen: {error}",
             "title": "Je werkmap wordt ingericht",
             "saved": "Configuratie opgeslagen in {path}",
         },
@@ -540,14 +559,23 @@ MESSAGES = {
     "startup": {
         "failed": "Chronicler kon niet starten",
         "hint": (
-            "Controleer de verbindingsinstellingen in je configuratiebestand en start "
-            "Chronicler opnieuw."
+            "Controleer of Chronicler op de andere computer draait en of beide op hetzelfde "
+            "netwerk zitten. Probeer het daarna opnieuw."
+        ),
+        "connecting": "Verbinden met {url}...",
+        "retry": "Opnieuw proberen",
+        "change": "Verbinding wijzigen",
+        "server_unreachable": "Er antwoordt geen Chronicler-server op {url}.",
+        "server_key": "De server op {url} accepteert deze API-sleutel niet.",
+        "server_version": (
+            "Op deze computer draait Chronicler {client} en op de server {server}. Beide moeten "
+            "dezelfde versie hebben: werk de oudste bij."
         ),
         "workspace_locked": (
             "De werkruimte in {path} is al geopend in een ander Chronicler-venster of een "
             "andere server."
         ),
-        "workspace_locked_hint": "Sluit die eerst en start Chronicler daarna opnieuw.",
+        "workspace_locked_hint": "Sluit die eerst en probeer het daarna opnieuw.",
         "workspace_lock_unavailable": (
             "Chronicler kon de werkruimte in {path} niet vergrendelen: {reason}."
         ),

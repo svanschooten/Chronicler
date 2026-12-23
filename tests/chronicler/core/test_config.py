@@ -630,3 +630,54 @@ class TestConfigFileEncodingAndAtomicSave:
 
         assert link.is_symlink()
         assert yaml.safe_load(real.read_text(encoding="utf-8"))["app_name"] == "Updated"
+
+
+def _write_config(text: str) -> None:
+    path = Settings().save_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text)
+
+
+class TestTheKeyOfTheServer:
+    """Ticket 118: `api_key` was one field for this computer's own key and its server's."""
+
+    @pytest.mark.parametrize(
+        "how",
+        [{"mode": "thin_client"}, {"mode": "desktop:thin_client"}, {"mode": "client:web"}, {}],
+    )
+    def test_the_old_key_of_a_thin_client_moves(self, isolated_config, how):
+        config = {**how, "server_url": "http://server:8000", "api_key": "theirs"}
+        _write_config(yaml.dump(config))
+
+        settings = Settings()
+        assert settings.desktop_mode is Mode.THIN_CLIENT
+        assert (settings.server_api_key, settings.api_key) == ("theirs", None)
+
+        settings.save()
+        saved = yaml.safe_load(settings.save_path().read_text())
+        assert (saved["server_api_key"], saved["api_key"]) == ("theirs", None)
+
+    @pytest.mark.parametrize("mode", ["full_stack", "server", None])
+    def test_an_own_key_stays(self, isolated_config, tmp_path, mode):
+        config = {
+            "mode": mode,
+            "workspace_path": str(tmp_path),
+            "server_url": "http://server:8000",
+            "api_key": "mine",
+        }
+        _write_config(yaml.dump(config))
+
+        assert (Settings().api_key, Settings().server_api_key) == ("mine", None)
+
+    def test_two_separate_keys_are_left_alone(self, isolated_config):
+        config = {"mode": "thin_client", "server_url": "http://s", "api_key": "mine"}
+        _write_config(yaml.dump({**config, "server_api_key": "theirs"}))
+
+        assert (Settings().api_key, Settings().key_for_server) == ("mine", "theirs")
+
+    def test_a_key_from_the_environment_still_works(self, isolated_config, monkeypatch):
+        monkeypatch.setenv("CHRONICLER_API_KEY", "from-env")
+        _write_config(yaml.dump({"mode": "thin_client", "server_url": "http://s"}))
+
+        assert Settings().key_for_server == "from-env"
+        assert Settings().validate_for_mode(Mode.THIN_CLIENT)
