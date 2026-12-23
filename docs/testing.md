@@ -140,6 +140,10 @@ connection is opened, for example by wrapping `aiosqlite.core.Connection.__init_
 throwaway plugin that saves `traceback.format_stack()` and prints it from `__del__`.
 `PYTHONTRACEMALLOC=20` does the same for plain files.
 
+A leak that is still uncollected when the tests end is reported by the last test:
+`report_the_last_leaks` in `tests/conftest.py` collects it then. pytest itself would only
+find it while shutting down, and with `-n` that error is lost and the run passes.
+
 The usual causes: a `DatabaseManager` with no `close_all()` (give it a fixture that
 closes it), and `with sqlite3.connect(...)`, which commits but does not close. Use
 `with closing(sqlite3.connect(...)) as connection, connection:` for both.

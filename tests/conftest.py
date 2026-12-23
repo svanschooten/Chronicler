@@ -1,3 +1,4 @@
+import gc
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from unittest.mock import MagicMock
@@ -26,6 +27,17 @@ def mock_flet_app(monkeypatch):
     monkeypatch.setattr(flet, "app", MagicMock())
     if hasattr(flet, "run"):
         monkeypatch.setattr(flet, "run", MagicMock())
+
+
+@pytest.fixture(scope="session", autouse=True)
+def report_the_last_leaks():
+    """
+    Finds what the last tests leaked while pytest can still fail for it.
+
+    Under `pytest -n`, an error raised while a worker shuts down is lost, and the run passes.
+    """
+    yield
+    gc.collect()
 
 
 @pytest.fixture(autouse=True)
