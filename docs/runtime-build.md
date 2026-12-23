@@ -298,10 +298,12 @@ follow that single line.
 3. Publish the GitHub release for that tag. That fires `release-workflow.yml`, which
    builds the executables and attaches them to the release.
 
-**Nothing is built until the checks pass.** The workflow's `checks` job calls the CI
+**Nothing is attached until the checks pass.** The workflow's `checks` job calls the CI
 workflow (`continuous-integration-workflow.yml`, through `workflow_call`) on the tagged
 commit, so a release runs every CI gate: Ruff, Ruff format and mypy, the tests on Ubuntu
-and Windows, the extras jobs and the runtime lock check. The build waits for it. CI
+and Windows, the extras jobs and the runtime lock check. The builds run at the same time,
+because waiting nearly doubled the time a release takes. The `release` job, which attaches
+the files, waits for both: if a check fails, the release exists but has no binaries. CI
 itself only runs on `master` and pull requests, and a tag can point anywhere, so this is
 the one place a tagged commit is certain to be tested.
 

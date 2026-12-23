@@ -16,11 +16,11 @@ Tickets 101-105 came out of using 1.2.4, the first release without the optional 
 inside. The design of 102-105 is in
 [docs/superpowers/specs/2026-12-22-components-in-settings-design.md](../docs/superpowers/specs/2026-12-22-components-in-settings-design.md).
 Tickets 108-111 came out of downloading 1.2.5 on Windows as a new user would, and 112 was
-found along the way.
+found along the way. Ticket 113 came out of the 1.2.6 release.
 
 ## How to use this list
 
-- **The waves are the recommended order.** Waves 1-16 are done. Within
+- **The waves are the recommended order.** Waves 1-17 are done. Within
   a wave, tickets are listed in the order to take them, which is not always numeric.
 - Numbers 001-066 were assigned by importance, then dependencies. Later tickets got the
   next free number, so their numbers say nothing about their order: each sits in the wave
@@ -394,3 +394,7 @@ applying to SignPath needs 108 and 109.
 - [x] [110-D6 The README is too long, and buries how to get the app](110-D6_shorter_readme.md) · medium · M · after 109
 
 - [x] [111-A3 Spike: decide whether and how to sign the Windows release](111-A3_spike_code_signing.md) · medium · S
+
+### Wave 17: faster releases
+
+- [x] [113-S22 A release takes 13 minutes, half of it waiting](113-S22_faster_releases.md) · low · XS

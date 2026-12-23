@@ -107,8 +107,13 @@ mypy chronicler tests
 ```
 
 ```bash
-pytest --cov=chronicler --cov-report=term --cov-fail-under=80
+pytest -n auto --cov=chronicler --cov-report=term --cov-fail-under=80
 ```
+
+`-n auto` (pytest-xdist) spreads the tests over the processor's cores, so a test cannot count
+on another one having run before it, in the same process or at all. Leave it out to use `-s`
+or a debugger. CI also passes `--basetemp`: on GitHub's Windows runners the default temporary
+folder is on the slow `C:` drive, and tests running side by side wait for it.
 
 The tests run on Ubuntu and Windows; the other checks run once, on Ubuntu. CI also runs the
 tests with every extra installed from the runtime locks, imports each component on its own,
@@ -134,6 +139,10 @@ in, which is usually not the test that leaked it. To find the real one, record w
 connection is opened, for example by wrapping `aiosqlite.core.Connection.__init__` in a
 throwaway plugin that saves `traceback.format_stack()` and prints it from `__del__`.
 `PYTHONTRACEMALLOC=20` does the same for plain files.
+
+A leak that is still uncollected when the tests end is reported by the last test:
+`report_the_last_leaks` in `tests/conftest.py` collects it then. pytest itself would only
+find it while shutting down, and with `-n` that error is lost and the run passes.
 
 The usual causes: a `DatabaseManager` with no `close_all()` (give it a fixture that
 closes it), and `with sqlite3.connect(...)`, which commits but does not close. Use

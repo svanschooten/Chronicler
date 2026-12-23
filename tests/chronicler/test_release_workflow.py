@@ -54,7 +54,7 @@ def test_the_check_reads_the_tagged_commit_and_comes_before_every_build():
     jobs = _jobs()
     [checkout] = [s for s in jobs["version"]["steps"] if "checkout" in s.get("uses", "")]
     assert checkout["with"]["ref"] == "${{ github.event.release.tag_name || inputs.tag }}"
-    assert {"version", "checks"} <= set(jobs["runtime"]["needs"])
+    assert "version" in jobs["runtime"]["needs"]
 
 
 def test_the_embedded_runtime_is_the_only_build():
@@ -105,3 +105,12 @@ def test_a_release_holds_the_builds_and_not_the_test_reports():
 
     assert download["with"]["pattern"] == "runtime-*"
     assert upload["with"]["name"].startswith("runtime-")
+
+
+def test_files_reach_a_release_only_after_every_check():
+    """Ticket 113: the build no longer waits for the checks, so the upload has to."""
+    jobs = _jobs()
+
+    assert set(jobs["release"]["needs"]) == {"version", "checks", "runtime"}
+    # A condition such as always() would run it after a failed check.
+    assert "if" not in jobs["release"]
