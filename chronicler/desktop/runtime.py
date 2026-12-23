@@ -52,7 +52,9 @@ def build_runtime(settings: Settings) -> DesktopRuntime:
     if not settings.workspace_path:
         raise ValueError("full_stack mode requires settings.workspace_path")
     db_manager = DatabaseManager(settings.workspace_path)
-    local_stager: FileStager = LocalFileStager(db_manager.get_imports_path())
+    # Not `get_imports_path`, which creates it: a folder that cannot be made is refused when
+    # the workspace is opened, with a message.
+    local_stager: FileStager = LocalFileStager(db_manager.imports_path)
     return DesktopRuntime(
         new_services=lambda: local_services(db_manager, settings),
         db_manager=db_manager,

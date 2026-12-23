@@ -681,3 +681,43 @@ class TestTheKeyOfTheServer:
 
         assert Settings().key_for_server == "from-env"
         assert Settings().validate_for_mode(Mode.THIN_CLIENT)
+
+    def test_the_environment_still_wins_over_an_old_key(self, isolated_config, monkeypatch):
+        monkeypatch.setenv("CHRONICLER_API_KEY", "right")
+        _write_config(
+            yaml.dump({"mode": "thin_client", "server_url": "http://s", "api_key": "stale"})
+        )
+
+        assert Settings().key_for_server == "right"
+        Settings().save()
+        assert Settings().key_for_server == "right", "also after a save"
+
+        monkeypatch.delenv("CHRONICLER_API_KEY")
+        assert (Settings().server_api_key, Settings().api_key) == ("stale", None)
+
+    def test_an_old_key_does_not_become_this_computers_own(
+        self, isolated_config, monkeypatch, tmp_path
+    ):
+        monkeypatch.setenv("CHRONICLER_API_KEY", "right")
+        _write_config(
+            yaml.dump({"mode": "thin_client", "server_url": "http://s", "api_key": "theirs"})
+        )
+        settings = Settings()
+        settings.mode, settings.workspace_path = Mode.FULL_STACK, tmp_path
+        settings.save()
+
+        monkeypatch.delenv("CHRONICLER_API_KEY")
+        assert Settings().api_key is None
+
+    def test_an_own_key_stays_when_the_servers_comes_from_the_environment(
+        self, isolated_config, monkeypatch
+    ):
+        monkeypatch.setenv("CHRONICLER_SERVER_API_KEY", "theirs")
+        config = {"mode": "full_stack", "server_url": "http://s", "api_key": "mine"}
+        _write_config(yaml.dump(config))
+        settings = Settings()
+        settings.mode = Mode.THIN_CLIENT
+        settings.save()
+
+        assert "theirs" not in settings.save_path().read_text()
+        assert (Settings().api_key, Settings().key_for_server) == ("mine", "theirs")

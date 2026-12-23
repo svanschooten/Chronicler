@@ -76,6 +76,7 @@ class FletSetupWizard:
         # `api_key` is only the server's when it came from the environment, see `key_for_server`.
         thin = settings.desktop_mode is Mode.THIN_CLIENT
         self.server_api_key = (settings.key_for_server if thin else settings.server_api_key) or ""
+        self._key_before = self.server_api_key
 
         self._root = ft.Container(
             expand=True,
@@ -135,8 +136,8 @@ class FletSetupWizard:
         """The settings this run changes."""
         if self.mode is Mode.THIN_CLIENT:
             choices: dict[str, Any] = {"mode": self.mode, "server_url": self.server_url}
-            # A key that is already in use may come from the environment: that is not saved.
-            if self.server_api_key != self.settings.key_for_server:
+            # A key that was filled in here may come from the environment: that is not saved.
+            if self.server_api_key != self._key_before:
                 choices["server_api_key"] = self.server_api_key
             return choices
         choices = {"mode": self.mode, "workspace_path": self.workspace_path}
@@ -153,7 +154,12 @@ class FletSetupWizard:
 
         if self.check is not None:
             self.show_checking()
-            refusal = await self.check(self.settings.model_copy(update=choices))
+            try:
+                refusal = await self.check(self.settings.model_copy(update=choices))
+            except Exception as error:
+                # Whatever went wrong, the step has to come back: this screen has no buttons.
+                logger.exception("Trying the settings failed")
+                refusal = str(error) or type(error).__name__
             if refusal is not None:
                 self._show_details(refusal)
                 return
