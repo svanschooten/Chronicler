@@ -57,6 +57,36 @@ MESSAGES = {
             ),
             "full_stack": "Full Stack",
         },
+        "sharing": {
+            "title": "Share this workspace",
+            "description": (
+                "Other computers on your network can then use it, as long as Chronicler is open "
+                "here."
+            ),
+            "warning": (
+                "The connection is not encrypted, so only share on a network you trust, such as "
+                "at home. Windows may ask whether Chronicler (or Python) may use the network: "
+                "allow private networks."
+            ),
+            "enter_there": (
+                "On the other computer, open Settings > Connection > Change, choose Thin Client "
+                "and enter:"
+            ),
+            "several": (
+                "This computer has several addresses. If the other one cannot connect, pick "
+                "another."
+            ),
+            "no_network": "This computer is not connected to a network.",
+            "new_key": "New key",
+            "new_key_confirm": (
+                "Every connected computer loses its connection until you enter the new key there."
+            ),
+            "copy": "Copy",
+            "copied": "Copied",
+            "copy_failed": "Could not copy: {error}",
+            "failed": "Could not share the workspace: {error}",
+            "on": "Shared on your network",
+        },
         "transcription": {
             "title": "Transcription defaults",
             "subtitle": (
@@ -500,8 +530,8 @@ MESSAGES = {
             "thin_client": "Thin Client",
             "thin_client_description": "Connect to a Chronicler Server that does the work.",
             "server_note": (
-                "Running Chronicler as a server is set up from a terminal: "
-                "start it with the 'server' argument."
+                "To let other computers use this one, choose Full Stack and turn on Share this "
+                "workspace in Settings."
             ),
         },
         "workspace": {
@@ -531,8 +561,8 @@ MESSAGES = {
             "url_required": "A server address is required.",
             "key_label": "API key",
             "key_description": (
-                "Ask the server operator for its key - it has to match, so it cannot be "
-                "generated here."
+                "The other computer shows it in Settings, under Share this workspace. For a "
+                "server without a screen, ask whoever set it up."
             ),
             "key_required": "An API key is required.",
         },

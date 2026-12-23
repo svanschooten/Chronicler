@@ -13,6 +13,7 @@ from chronicler.core.workers import WorkerManager
 from chronicler.desktop.component_installs import ComponentInstalls, listed_components
 from chronicler.desktop.components.sidebar import Sidebar
 from chronicler.desktop.runtime import DesktopRuntime
+from chronicler.desktop.sharing import WorkspaceSharing
 from chronicler.desktop.state import AppState, ViewType
 from chronicler.desktop.theme import theme_colors
 from chronicler.desktop.views.archive import ArchiveView
@@ -68,6 +69,14 @@ class DesktopApp:
             self._on_component_installed,
             self._notify,
         )
+        # A thin client has no workspace of its own to share.
+        self.sharing = (
+            WorkspaceSharing(self.db_manager, runtime.settings)
+            if self.db_manager is not None
+            else None
+        )
+        if self.sharing is not None:
+            self.sharing.listen(self._on_sharing_changed)
         logger.debug("DesktopApp constructed")
 
     async def main(self, page: ft.Page):
@@ -143,6 +152,9 @@ class DesktopApp:
         which is far too late for the greenlet machinery aiosqlite runs on - see
         docs/troubleshooting.md.
         """
+        if self.sharing is not None:
+            # First, so no request of another computer needs what is closed after it.
+            await self.sharing.stop()
         if self.worker_manager is not None:
             self.worker_manager.stop()
         worker, self._worker_task = self._worker_task, None
@@ -268,6 +280,10 @@ class DesktopApp:
         if refresh is not None:
             await refresh()
 
+    def _on_sharing_changed(self) -> None:
+        if self.sidebar is not None and self.sharing is not None:
+            self.sidebar.set_shared(self.sharing.running)
+
     def _notify(self, message: str) -> None:
         if self.page is not None:
             self.page.show_dialog(ft.SnackBar(ft.Text(message)))
@@ -333,6 +349,7 @@ class DesktopApp:
                 self.on_llm_change,
                 self.components,
                 self.on_change_connection,
+                self.sharing,
             )
 
         selected = self.state.selected_chronicle

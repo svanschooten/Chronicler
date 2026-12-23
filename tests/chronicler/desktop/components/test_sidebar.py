@@ -64,3 +64,17 @@ def test_a_thin_client_does_not_claim_a_local_workspace():
     remote = text_values(Sidebar(AsyncMock(), remote=True).content)
     assert "Remote server" in remote
     assert "Local workspace" not in remote
+
+
+def test_sharing_shows_in_the_sidebar():
+    sidebar = Sidebar(AsyncMock())
+
+    def shown() -> bool:
+        rows = sidebar.content.controls
+        return any("Shared on your network" in text_values(r) and r.visible for r in rows)
+
+    assert not shown()
+    sidebar.set_shared(True)
+    assert shown()
+    sidebar.set_shared(False)
+    assert not shown()

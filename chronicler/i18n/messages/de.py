@@ -59,6 +59,37 @@ MESSAGES = {
             ),
             "full_stack": "Vollinstallation",
         },
+        "sharing": {
+            "title": "Diesen Arbeitsbereich freigeben",
+            "description": (
+                "Andere Computer in deinem Netzwerk können ihn dann nutzen, solange Chronicler "
+                "hier geöffnet ist."
+            ),
+            "warning": (
+                "Die Verbindung ist nicht verschlüsselt. Gib ihn nur in einem Netzwerk frei, "
+                "dem du vertraust, etwa zu Hause. Windows fragt möglicherweise, ob Chronicler "
+                "(oder Python) das Netzwerk nutzen darf: Erlaube private Netzwerke."
+            ),
+            "enter_there": (
+                "Öffne auf dem anderen Computer Einstellungen > Verbindung > Ändern, wähle Thin "
+                "Client und gib ein:"
+            ),
+            "several": (
+                "Dieser Computer hat mehrere Adressen. Wähle eine andere, wenn der andere "
+                "Computer keine Verbindung bekommt."
+            ),
+            "no_network": "Dieser Computer ist mit keinem Netzwerk verbunden.",
+            "new_key": "Neuer Schlüssel",
+            "new_key_confirm": (
+                "Jeder verbundene Computer verliert die Verbindung, bis du dort den neuen "
+                "Schlüssel eingibst."
+            ),
+            "copy": "Kopieren",
+            "copied": "Kopiert",
+            "copy_failed": "Kopieren fehlgeschlagen: {error}",
+            "failed": "Der Arbeitsbereich konnte nicht freigegeben werden: {error}",
+            "on": "Im Netzwerk freigegeben",
+        },
         "transcription": {
             "title": "Standardwerte für Transkription",
             "subtitle": (
@@ -523,8 +554,8 @@ MESSAGES = {
                 "Mit einem Chronicler-Server verbinden, der die Arbeit übernimmt."
             ),
             "server_note": (
-                "Chronicler als Server wird im Terminal eingerichtet: "
-                "mit dem Argument 'server' starten."
+                "Damit andere Computer diesen nutzen können, wähle Vollständig lokal und "
+                "schalte in den Einstellungen Diesen Arbeitsbereich freigeben ein."
             ),
         },
         "workspace": {
@@ -556,8 +587,9 @@ MESSAGES = {
             "url_required": "Eine Serveradresse ist erforderlich.",
             "key_label": "API-Schlüssel",
             "key_description": (
-                "Frage den Serverbetreiber nach dem Schlüssel - er muss übereinstimmen und "
-                "kann hier nicht erzeugt werden."
+                "Der andere Computer zeigt ihn in den Einstellungen unter Diesen Arbeitsbereich "
+                "freigeben. Frage bei einem Server ohne Bildschirm die Person, die ihn "
+                "eingerichtet hat."
             ),
             "key_required": "Ein API-Schlüssel ist erforderlich.",
         },

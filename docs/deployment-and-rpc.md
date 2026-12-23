@@ -116,6 +116,21 @@ aiosqlite connections are bound to the event loop that created them.
 Before this, tasks queued against a server were never executed at all — `run_server()`
 never created a `WorkerManager`.
 
+### Sharing from the desktop app
+
+**Share this workspace** in Settings (`desktop/sharing.py`) serves the workspace the app has
+open. It uses the same `build_rpc_server`, on the app's own `DatabaseManager`, event loop and
+worker, so there is no second process to fight over the workspace's lock.
+
+- Uvicorn runs through `embedded_server`, which leaves the stop signals to the app and gives a
+  request five seconds when sharing stops.
+- The app opens the socket itself. On a taken port Uvicorn would call `sys.exit()`.
+- The first free port from 8000 is saved. When it is taken later, another one is used for that
+  time, but not saved: the other computers have the first one.
+- `DesktopApp.cleanup` stops sharing before it closes the databases.
+- A change from another computer shows when a view is opened, or when a task finishes. There
+  is no push: see [live-updates.md](live-updates.md).
+
 ### Stopping the server
 
 SIGINT (Ctrl-C) and SIGTERM (`systemctl stop`, `docker stop`) both stop it cleanly.

@@ -4,6 +4,7 @@ import flet as ft
 
 from chronicler import __version__
 from chronicler.desktop.theme import theme_colors
+from chronicler.desktop.widgets import repaint
 from chronicler.i18n import t
 
 
@@ -16,6 +17,7 @@ class Sidebar(ft.Container):
         remote: bool = False,
     ):
         self.remote = remote
+        self.shared = False
         self.on_nav_change = on_nav_change
         self.selected_view = initial_view
         self.colors = theme_colors(dark_mode)
@@ -67,6 +69,14 @@ class Sidebar(ft.Container):
         self.content = self._build()
         self.update()
 
+    def set_shared(self, shared: bool):
+        """Shows whether other computers can use this workspace."""
+        if shared != self.shared:
+            self.shared = shared
+            self.content = self._build()
+            # Sharing also stops while the setup screen is in front of the app.
+            repaint(self)
+
     def relabel(self):
         """Rebuilds after a locale change, since labels are baked in at build time."""
         self.content = self._build()
@@ -104,6 +114,14 @@ class Sidebar(ft.Container):
                         ),
                     ],
                     spacing=8,
+                ),
+                ft.Row(
+                    controls=[
+                        ft.Icon(ft.Icons.SENSORS, color=self.colors.accent, size=16),
+                        ft.Text(t("settings.sharing.on"), size=12, color=self.colors.text),
+                    ],
+                    spacing=8,
+                    visible=self.shared,
                 ),
                 ft.Text(f"v{__version__}", size=12, color=self.colors.muted),
             ],
