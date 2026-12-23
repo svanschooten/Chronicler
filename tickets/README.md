@@ -20,7 +20,7 @@ found along the way.
 
 ## How to use this list
 
-- **The waves are the recommended order.** Waves 1-15 are done and wave 16 is open. Within
+- **The waves are the recommended order.** Waves 1-16 are done. Within
   a wave, tickets are listed in the order to take them, which is not always numeric.
 - Numbers 001-066 were assigned by importance, then dependencies. Later tickets got the
   next free number, so their numbers say nothing about their order: each sits in the wave
@@ -378,6 +378,8 @@ Released together as 1.2.5. 106 and 107 were found along the way.
 - [x] [107-F11 Say when an installed component is out of date, and update it](107-F11_update_components.md) · medium · S · after 105
 
 ### Wave 16: a first download people can trust
+
+Released together as 1.2.6. 112 was found along the way.
 
 What someone new sees: the file, the warning, the README and how to get rid of it all. 111 is
 a spike: it ends in a decision and new tickets, not in code. It can start at any time, but

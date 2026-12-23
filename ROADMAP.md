@@ -3,7 +3,7 @@
 Where Chronicler goes next. What has landed is in [CHANGELOG.md](CHANGELOG.md).
 
 **Concrete work is in [tickets/](tickets/README.md)**, which also gives the order to take
-it in. Wave 16 is open: tickets 108-111, about the first download on Windows.
+it in. As of 2026-12-23 every ticket there is done.
 
 Everything below is direction without a ticket yet. When one is picked up, it gets a
 ticket first.
