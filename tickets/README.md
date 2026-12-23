@@ -17,7 +17,7 @@ inside. The design of 102-105 is in
 [docs/superpowers/specs/2026-12-22-components-in-settings-design.md](../docs/superpowers/specs/2026-12-22-components-in-settings-design.md).
 Tickets 108-111 came out of downloading 1.2.5 on Windows as a new user would, and 112 was
 found along the way. Ticket 113 came out of the 1.2.6 release.
-Tickets 118-121 came out of a spike into using two computers without a terminal.
+Tickets 118-120 came out of a spike into using two computers without a terminal.
 
 ## How to use this list
 
@@ -414,6 +414,4 @@ applying to SignPath needs 108 and 109.
 
 - [ ] [119-F13 Share this workspace from the desktop app](119-F13_share_this_workspace.md) · high · M
 
-- [ ] [120-F14 Connect with a short code](120-F14_connection_code.md) · medium · M · after 118 and 119
-
-- [ ] [121-F15 Keep sharing after closing the window or restarting](121-F15_keep_sharing.md) · low · S to M · after 119
+- [ ] [120-F14 Keep sharing after closing the window or restarting](120-F14_keep_sharing.md) · low · S to M · after 119

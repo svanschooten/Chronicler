@@ -43,4 +43,4 @@ thin client whose server is off can get back to its own workspace.
 
 ### related tickets
 
-- (BLOCKS) [120-F14_connection_code](120-F14_connection_code.md): the code is typed on the screen this makes reachable
+- (RELATED) [119-F13_share_this_workspace](119-F13_share_this_workspace.md): the computer it connects to
