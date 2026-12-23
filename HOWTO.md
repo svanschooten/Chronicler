@@ -217,9 +217,16 @@ in a terminal. "No such file or directory" means the same.
 
 ### Before you start
 
-1. Open **Settings** and write down the folder under **Local workspace**. That is where your
-   Chronicles are. Uninstalling does not remove it.
-2. Close Chronicler, and stop any Chronicler server (Ctrl+C in its terminal).
+1. Open **Settings** and write down the folder under **Local workspace**. That is your
+   workspace, where your Chronicles are. Uninstalling does not remove it. For a server, it is
+   the `--workspace` it is started with, or `workspace_path` in its settings file. A thin
+   client has none: the Chronicles are on the server. Each `--config` file can have its own.
+2. If the workspace is inside `AppData`, `.local`, `.config`, `.cache` or a source clone,
+   **stop and move it somewhere else first**, or these steps may delete it.
+3. Close Chronicler, and stop any Chronicler server (Ctrl+C in its terminal).
+
+If you have set `XDG_DATA_HOME`, `XDG_CACHE_HOME`, `XDG_CONFIG_HOME` or `HF_HOME`, look in
+those places instead of the ones named below.
 
 ### Remove the app
 
@@ -268,13 +275,17 @@ is a long number.
 Keep these if you may install Chronicler again. They hold your **API key**, and keys for
 model servers you added, so delete them before you give the machine to someone else.
 
-* Windows: open `%LOCALAPPDATA%\Chronicler` and delete the folder `Chronicler`. Then delete
-  the `%LOCALAPPDATA%\Chronicler` folder if it is empty. Open `%USERPROFILE%` and delete
-  `.chronicler_config.yaml` and `.chronicler_config.yaml.bak`, if they are there.
-* Linux:
+* Windows: open `%LOCALAPPDATA%\Chronicler\Chronicler` and delete `settings.yaml`,
+  `settings.yaml.bak` and `settings.json`, if they are there. (This is not the `Chronicler`
+  folder in Documents, which holds your Chronicles.) Delete this folder, and the one above
+  it, only if they are empty. Then open `%USERPROFILE%` and delete `.chronicler_config.yaml`
+  and `.chronicler_config.yaml.bak`, if they are there.
+* Linux (`rmdir` removes the folder only if it is empty):
 
   ```bash
-  rm -r ~/.config/Chronicler
+  rm -f ~/.config/Chronicler/settings.yaml ~/.config/Chronicler/settings.yaml.bak
+  rm -f ~/.config/Chronicler/settings.json
+  rmdir ~/.config/Chronicler
   rm -f ~/.chronicler_config.yaml ~/.chronicler_config.yaml.bak
   ```
 
@@ -285,8 +296,8 @@ If you used `--config` or `CHRONICLER_CONFIG_FILE`, delete that file too.
 These folders are shared with other programs.
 
 **Whisper models** are used for transcription. Delete only the folders that start with
-`models--` and have `whisper` in their name. Another program that transcribes may use the
-same ones, and would then download them again.
+`models--` and have `faster-whisper` in their name. Another program that transcribes may use
+the same ones, and would then download them again.
 
 * Windows: open `%USERPROFILE%\.cache\huggingface\hub` and delete those folders.
 * Linux: list them, then remove each one by its full name:
@@ -309,13 +320,28 @@ may want to keep it.
 
 ### Your Chronicles
 
-> **Warning: the workspace folder holds every Chronicle, with its transcripts and
-> recordings. Deleting it cannot be undone.** You do not need to delete it to uninstall
-> Chronicler.
+> **Warning: the workspace holds every Chronicle, with its transcripts and recordings.
+> Deleting them cannot be undone.** You do not need to delete them to uninstall Chronicler.
 
-If you are sure you no longer want any of it, [copy what you want to keep](#backing-up),
-then delete the folder you wrote down at the start. Linked Chronicles live in their own
-folders, outside the workspace. They stay where they are.
+If you are sure you no longer want any of it, [copy what you want to keep](#backing-up).
+The workspace may be a folder that holds other files too, such as Documents, so **delete
+only what Chronicler put there**, not the whole folder:
+
+* the folders `chronicles`, `imports` and `exports`
+* the files `chronicler.db` and `.chronicler.lock`, and `chronicler.db-journal` if it is there
+
+Then delete the workspace folder itself, only if it is now empty. Linked Chronicles are in
+their own folders and stay where they are, unless you put one inside the folders above. If
+you keep files of your own in folders with those names, move them out first.
+
+On Linux, put your workspace in place of `/path/to/workspace`:
+
+```bash
+cd "/path/to/workspace" && rm -rf chronicles imports exports chronicler.db chronicler.db-journal .chronicler.lock
+cd ~ && rmdir "/path/to/workspace"
+```
+
+`rmdir` says "Directory not empty" when other files are left, and leaves them alone.
 
 ### A source install
 
