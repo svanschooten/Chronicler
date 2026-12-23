@@ -171,13 +171,11 @@ The transcript importer is regex-driven, so most exported formats can be read wi
 pre-processing. In the Import Transcript dialog:
 
 * **Line pattern** — must match one transcript line, with capture groups for the parts you
-  want. The dialog fills in `^([A-Za-z0-9 _]+)\s*:(.*)$`, which handles `Alice: hello` but
-  not a name like `Jürgen`. Empty the field to use the built-in pattern,
-  `^([\w .'-]+?)\s*:(.*)$`, which does; the group fields are then not used. A line that
-  does not match continues the turn above it, and lines before the first speaker are dropped
-  and logged. In the built-in pattern names may contain `.`, `'` and `-`, so a wrapped line
-  like `Step 1. Do this: now` starts a new turn; use your own pattern if your text wraps that
-  way.
+  want. The dialog fills in `^([\w .'-]+?)\s*:(.*)$`, which handles `Alice: hello`, including
+  names like `Jürgen`. A line that does not match continues the turn above it, and lines
+  before the first speaker are dropped and logged. Names may contain `.`, `'` and `-`, so a
+  wrapped line like `Step 1. Do this: now` starts a new turn; use your own pattern if your
+  text wraps that way.
 * **Speaker group index** / **Text group index** — which capture groups hold the speaker
   and the text.
 * **Timestamp group index** — optional. Set it if your format carries a timestamp, e.g.
