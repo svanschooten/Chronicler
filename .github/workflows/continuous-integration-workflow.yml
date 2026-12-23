@@ -61,7 +61,7 @@ jobs:
 
       - name: Run the tests
         shell: bash
-        run: pytest -n auto -v --junitxml=junit.xml --cov=chronicler --cov-report=xml --cov-report=term --cov-fail-under=80
+        run: pytest -n auto -v --basetemp="$RUNNER_TEMP/pytest" --junitxml=junit.xml --cov=chronicler --cov-report=xml --cov-report=term --cov-fail-under=80
 
       - name: Upload Test and Coverage Reports
         if: always()
@@ -128,7 +128,7 @@ jobs:
       - name: Run the tests
         shell: bash
         run: |
-          python -m pytest -n auto -rs --cov=chronicler --cov-report=term | tee pytest.log
+          python -m pytest -n auto -rs --basetemp="$RUNNER_TEMP/pytest" --cov=chronicler --cov-report=term | tee pytest.log
           if grep -E "SKIPPED.*requires the '[a-z]+' extra" pytest.log; then
             echo "::error::A test was skipped for a missing extra"
             exit 1
