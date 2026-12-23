@@ -395,6 +395,8 @@ applying to SignPath needs 108 and 109.
 
 - [x] [111-A3 Spike: decide whether and how to sign the Windows release](111-A3_spike_code_signing.md) · medium · S
 
-### Wave 17: faster releases
+### Wave 17: faster releases, and what turned up after 1.2.6
 
 - [x] [113-S22 A release takes 13 minutes, half of it waiting](113-S22_faster_releases.md) · low · XS
+
+- [x] [114-L23 Full screen in the reader enlarges the app, not the reader](114-L23_reader_full_screen.md) · low · XS

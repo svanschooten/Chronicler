@@ -61,9 +61,12 @@ the opposite of what a focused reading mode is for. It is now sized from `page.w
 `page.height`, with a floor so a small window still shows something readable and a
 fallback for a window that has not reported its size yet.
 
-The title row carries a full-screen toggle, which drives `page.window.full_screen` and
-swaps its own icon. The desktop app, packaged or from source, always has a real window
-to resize, so the button is always shown.
+The title row carries a full-screen toggle. It drives `page.window.full_screen`, and the
+reader then fills the window from edge to edge, with the text in the middle: its lines have a
+fixed length and would stick to the left of a wide screen. The window reports its new size
+only after the click, so the view passes every resize on to the open reader. Closing the
+reader, with the button or Esc, puts the window back as it was. The desktop app, packaged or
+from source, always has a real window to resize, so the button is always shown.
 
 ## Timings are never touched
 

@@ -12,7 +12,6 @@ from chronicler.core.models import Chronicle, TranscriptLine
 from chronicler.core.services.services import Services
 from chronicler.core.services.transcript_service import FIND_LIMIT
 from chronicler.desktop.component_installs import ComponentInstalls
-from chronicler.desktop.dialogs import await_dialog
 from chronicler.desktop.imports import ImportCoordinator
 from chronicler.desktop.operations import ChronicleOperations
 from chronicler.desktop.picking import FilePickerFlow, attach_picker, detach_picker
@@ -27,6 +26,7 @@ from chronicler.desktop.views.transcript.editor import (
     describe_transcript_error,
 )
 from chronicler.desktop.views.transcript.export import TranscriptExporter
+from chronicler.desktop.views.transcript.reader import TranscriptReader
 from chronicler.desktop.views.transcript.recording import RecordingDialog
 from chronicler.desktop.views.transcript.sources import SourcesPanel
 from chronicler.desktop.views.transcript.style import TRANSCRIPT_STYLE
@@ -41,14 +41,6 @@ logger = logging.getLogger(__name__)
 def t_bold(value: str, color: str) -> ft.Text:
     return ft.Text(value, weight=ft.FontWeight.BOLD, color=color)
 
-
-READER_INSET = ft.Padding(left=40, top=24, right=40, bottom=24)
-READER_MARGIN_X = 140
-READER_MARGIN_Y = 200
-READER_MIN_WIDTH = 480
-READER_MIN_HEIGHT = 320
-DEFAULT_PAGE_WIDTH = 1200
-DEFAULT_PAGE_HEIGHT = 800
 
 MIN_DETAIL_WIDTH = 260
 MAX_DETAIL_WIDTH = 520
@@ -106,6 +98,7 @@ class TranscriptView(ft.Column):
         self.colors = theme_colors(dark_mode)
         self.show_timestamps = False
         self.editing = False
+        self.reader: TranscriptReader | None = None
         self.transcript_lines: list[TranscriptLine] = []
         # Find-in-transcript: the typed text, and the lines it matched (None when not
         # searching). A result arriving for an older query is dropped.
@@ -415,6 +408,8 @@ class TranscriptView(ft.Column):
     def page_resized(self, _event) -> None:
         self.detail_panel.width = detail_panel_width(getattr(self.page, "width", None))
         repaint(self.detail_panel)
+        if self.reader is not None:
+            self.reader.resized()
 
     async def reload(self) -> None:
         """Rebuilds the whole view after something changed the chronicle."""
@@ -488,73 +483,9 @@ class TranscriptView(ft.Column):
             self.show_snackbar(describe_transcript_error(error))
             return
 
-        reader = ft.Container(
-            content=ft.Column(
-                scroll=ft.ScrollMode.AUTO,
-                controls=[
-                    ft.Text(
-                        text or t("transcript.empty"),
-                        selectable=True,
-                        font_family="monospace",
-                        style=TRANSCRIPT_STYLE,
-                        color=self.colors.text,
-                    )
-                ],
-            )
-        )
-        self._size_reader(reader)
-
-        fullscreen_button = ft.IconButton(
-            icon=ft.Icons.FULLSCREEN,
-            icon_color=self.colors.muted,
-            tooltip=t("transcript.fullscreen"),
-        )
-
-        async def toggle_fullscreen(_event):
-            window = self.page.window
-            window.full_screen = not window.full_screen
-            fullscreen_button.icon = (
-                ft.Icons.FULLSCREEN_EXIT if window.full_screen else ft.Icons.FULLSCREEN
-            )
-            fullscreen_button.tooltip = (
-                t("transcript.fullscreen_exit")
-                if window.full_screen
-                else t("transcript.fullscreen")
-            )
-            self._size_reader(reader)
-            self.page.update()
-
-        fullscreen_button.on_click = toggle_fullscreen
-
-        def build(on_choice) -> ft.AlertDialog:
-            return ft.AlertDialog(
-                inset_padding=READER_INSET,
-                title=ft.Row(
-                    alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
-                    controls=[
-                        ft.Text(self.chronicle.title, overflow=ft.TextOverflow.ELLIPSIS),
-                        fullscreen_button,
-                    ],
-                ),
-                content=reader,
-                actions=[ft.TextButton(t("common.close"), on_click=on_choice(lambda: None))],
-            )
-
-        await await_dialog(self.page, build)
-
-    def _size_reader(self, reader: ft.Container) -> None:
-        """
-        The reader fills the window it is in, minus room for the dialog's own chrome.
-
-        Fixed at 760x520 it was a small island on a large monitor - which is the opposite
-        of what a focused reading mode is for.
-        """
-        reader.width = max(
-            (self.page.width or DEFAULT_PAGE_WIDTH) - READER_MARGIN_X, READER_MIN_WIDTH
-        )
-        reader.height = max(
-            (self.page.height or DEFAULT_PAGE_HEIGHT) - READER_MARGIN_Y, READER_MIN_HEIGHT
-        )
+        self.reader = TranscriptReader(self.page, self.chronicle.title, text, self.colors)
+        await self.reader.run()
+        self.reader = None
 
     async def record_clicked(self, e):
         if self.chronicle_service is None or self.file_stager is None:

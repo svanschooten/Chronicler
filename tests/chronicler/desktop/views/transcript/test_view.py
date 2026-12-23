@@ -12,14 +12,8 @@ from chronicler.desktop.theme import theme_colors
 from chronicler.desktop.views.transcript import TranscriptView
 from chronicler.desktop.views.transcript.style import TRANSCRIPT_LINE_HEIGHT
 from chronicler.desktop.views.transcript.view import (
-    DEFAULT_PAGE_HEIGHT,
-    DEFAULT_PAGE_WIDTH,
     MAX_DETAIL_WIDTH,
     MIN_DETAIL_WIDTH,
-    READER_MARGIN_X,
-    READER_MARGIN_Y,
-    READER_MIN_HEIGHT,
-    READER_MIN_WIDTH,
     detail_panel_width,
 )
 from chronicler.i18n import t
@@ -376,43 +370,14 @@ class TestRecordButton:
 
 
 class TestFocusedReader:
-    """
-    The reading dialog was a fixed 760x520 island, which is the opposite of what a
-    focused reading mode is for on a large monitor.
-    """
-
-    def test_it_is_sized_from_the_window(self, make_view, attach_page):
-        page = attach_page(TranscriptView)
-        page.width, page.height = 2400, 1400
+    def test_it_follows_the_window_while_it_is_open(self, make_view, attach_page):
+        attach_page(TranscriptView)
         view = make_view()
-        reader = ft.Container()
+        view.reader = MagicMock()
 
-        view._size_reader(reader)
+        view.page_resized(None)
 
-        assert reader.width == 2400 - READER_MARGIN_X
-        assert reader.height == 1400 - READER_MARGIN_Y
-
-    def test_a_small_window_still_leaves_something_readable(self, make_view, attach_page):
-        page = attach_page(TranscriptView)
-        page.width, page.height = 400, 300
-        view = make_view()
-        reader = ft.Container()
-
-        view._size_reader(reader)
-
-        assert reader.width == READER_MIN_WIDTH
-        assert reader.height == READER_MIN_HEIGHT
-
-    def test_a_window_that_has_not_reported_its_size_falls_back(self, make_view, attach_page):
-        page = attach_page(TranscriptView)
-        page.width, page.height = None, None
-        view = make_view()
-        reader = ft.Container()
-
-        view._size_reader(reader)
-
-        assert reader.width == DEFAULT_PAGE_WIDTH - READER_MARGIN_X
-        assert reader.height == DEFAULT_PAGE_HEIGHT - READER_MARGIN_Y
+        view.reader.resized.assert_called_once()
 
 
 class TestDetailPanelWidth:
