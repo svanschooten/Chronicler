@@ -13,6 +13,33 @@ from chronicler.desktop.widgets import repaint
 from chronicler.i18n import t
 
 
+async def install_confirmed(page: ft.Page, name: str, colors: ThemeColors) -> bool:
+    """Asks before a download, with its size."""
+    body: list[ft.Control] = [
+        ft.Text(t("settings.extras.confirm", size=extras.download_estimate(name)))
+    ]
+    if name == "transcription":
+        note = extras.get_extra(name).note
+        body.append(ft.Text(note, size=12, color=colors.muted))
+
+    title = t("settings.extras.confirm_title", name=t(f"extras.names.{name}"))
+    return await _confirmed(page, title, body, t("extras.not_now"), t("extras.install"))
+
+
+async def _confirmed(page: ft.Page, title: str, body: list[ft.Control], no: str, yes: str) -> bool:
+    def build(on_choice) -> ft.AlertDialog:
+        return ft.AlertDialog(
+            title=ft.Text(title),
+            content=ft.Column(body, tight=True, width=440),
+            actions=[
+                ft.TextButton(no, on_click=on_choice(lambda: False)),
+                ft.FilledButton(yes, on_click=on_choice(lambda: True)),
+            ],
+        )
+
+    return bool(await await_dialog(page, build))
+
+
 class ComponentList(ft.Column):
     def __init__(
         self,
@@ -91,7 +118,9 @@ class ComponentList(ft.Column):
 
     async def _install_clicked(self, e) -> None:
         name = e.control.data
-        if self.settings.extras.auto_install or await self._install_confirmed(name):
+        if self.settings.extras.auto_install or await install_confirmed(
+            self.page, name, self.colors
+        ):
             self.installs.start(name)
 
     async def _update_clicked(self, e) -> None:
@@ -106,41 +135,21 @@ class ComponentList(ft.Column):
         )
         body: list[ft.Control] = [ft.Text(t("settings.extras.update_confirm", size=f"~{size} MB"))]
         title = t("settings.extras.update_title")
-        return await self._confirmed(title, body, t("extras.not_now"), t("settings.extras.update"))
+        return await _confirmed(
+            self.page, title, body, t("extras.not_now"), t("settings.extras.update")
+        )
 
     async def _remove_clicked(self, e) -> None:
         name = e.control.data
         title = t("settings.extras.remove_title", name=t(f"extras.names.{name}"))
         body: list[ft.Control] = [ft.Text(t("settings.extras.remove_confirm"))]
-        if await self._confirmed(title, body, t("common.cancel"), t("settings.extras.remove")):
+        if await _confirmed(
+            self.page, title, body, t("common.cancel"), t("settings.extras.remove")
+        ):
             self.installs.remove(name)
 
     async def _undo_clicked(self, e) -> None:
         self.installs.start(e.control.data)
-
-    async def _install_confirmed(self, name: str) -> bool:
-        body: list[ft.Control] = [
-            ft.Text(t("settings.extras.confirm", size=extras.download_estimate(name)))
-        ]
-        if name == "transcription":
-            note = extras.get_extra(name).note
-            body.append(ft.Text(note, size=12, color=self.colors.muted))
-
-        title = t("settings.extras.confirm_title", name=t(f"extras.names.{name}"))
-        return await self._confirmed(title, body, t("extras.not_now"), t("extras.install"))
-
-    async def _confirmed(self, title: str, body: list[ft.Control], no: str, yes: str) -> bool:
-        def build(on_choice) -> ft.AlertDialog:
-            return ft.AlertDialog(
-                title=ft.Text(title),
-                content=ft.Column(body, tight=True, width=440),
-                actions=[
-                    ft.TextButton(no, on_click=on_choice(lambda: False)),
-                    ft.FilledButton(yes, on_click=on_choice(lambda: True)),
-                ],
-            )
-
-        return bool(await await_dialog(self.page, build))
 
     def _changed(self) -> None:
         self.controls = self._rows()

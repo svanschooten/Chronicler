@@ -123,6 +123,11 @@ For a server only this machine uses, `--host 127.0.0.1` is enough on its own.
 Chronicler has no TLS of its own, and the default stays `0.0.0.0` because a thin client
 on another machine is the reason server mode exists.
 
+**Share this workspace** in the desktop app listens on every interface too, and has no `--host`.
+Settings says next to the switch that the connection is not encrypted. It is off until the
+user turns it on, and off again at the next start. **New key** replaces the key at once.
+When `CHRONICLER_API_KEY` sets the key it refuses, since the variable would bring the old key back.
+
 ## Uploads
 
 `/upload` caps at `MAX_UPLOAD_SIZE` (500 MB, headroom for audio), and the cap holds while

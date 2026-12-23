@@ -388,6 +388,11 @@ class Settings(BaseSettings):
             _deep_merge(values, source())
         return values
 
+    @classmethod
+    def is_from_environment(cls, name: str) -> bool:
+        """Whether `save()` leaves this setting out, so that changing it does not last."""
+        return name in cls._environment_values()
+
     def save_path(self) -> Path:
         """Where `save()` will write."""
         explicit = config_file_override()

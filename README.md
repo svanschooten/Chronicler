@@ -73,6 +73,7 @@ also needs PortAudio: `sudo apt install libportaudio2`.
 - **Full Stack**: the app and your Chronicles on one computer.
 - **Server**: no window; it stores and processes Chronicles for other computers.
 - **Thin Client**: the app, connected to your server, which does the work.
+  Any computer that runs the app can be that server: turn on **Share this workspace** in Settings.
 
 [HOWTO.md](HOWTO.md#setting-up-chronicler) shows how to set each one up.
 

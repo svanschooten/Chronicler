@@ -87,9 +87,12 @@ See [optional-extras.md](optional-extras.md).
 | Field | Default | Meaning |
 | ----- | ------- | ------- |
 | `linked_chronicle_dirs` | `[]` | Folders a remote caller may put a linked chronicle's `project.db` in |
+| `share_port` | none | The port **Share this workspace** uses. The first time, the first free one from 8000 is saved |
+| `share_address` | none | The address it shows, when you picked one. Otherwise that of the network with internet |
 
-Read only by `chronicler server`. Empty allows none, so a server keeps every chronicle in
-its workspace unless you name folders here. The full-stack app ignores it. See
+`linked_chronicle_dirs` counts for `chronicler server` and for other computers that use a
+shared workspace. Empty allows none, so a server keeps every chronicle in
+its workspace unless you name folders here. It does not limit the app's own window. See
 [security.md](security.md#linked-chronicles).
 
 ## Defaults versus per-task overrides

@@ -10,9 +10,11 @@ from chronicler.core.models import ModelCheck
 from chronicler.desktop.component_installs import ComponentInstalls, State
 from chronicler.desktop.picking import attach_picker, detach_picker
 from chronicler.desktop.reveal import describe_desktop_integration_error
+from chronicler.desktop.sharing import WorkspaceSharing
 from chronicler.desktop.theme import theme_colors
 from chronicler.desktop.views.settings.components import ComponentList
 from chronicler.desktop.views.settings.editor import SettingsEditor
+from chronicler.desktop.views.settings.sharing import SharingCard
 from chronicler.desktop.widgets import on_screen, repaint
 from chronicler.i18n import available_locales, set_locale, t
 
@@ -30,6 +32,7 @@ class SettingsView(ft.Column):
         on_llm_change: Callable[[], Awaitable[ModelCheck]] | None = None,
         components: ComponentInstalls | None = None,
         on_change_connection: Callable[[], Awaitable[None]] | None = None,
+        sharing: WorkspaceSharing | None = None,
     ):
         self.settings = settings
         self.editor = SettingsEditor(settings)
@@ -38,6 +41,7 @@ class SettingsView(ft.Column):
         self.on_llm_change = on_llm_change
         self.components = components
         self.on_change_connection = on_change_connection
+        self.sharing = sharing
         self._changing_connection = False
         self.colors = theme_colors(settings.dark_mode)
         self.file_picker: ft.FilePicker | None = None
@@ -158,6 +162,16 @@ class SettingsView(ft.Column):
                 ),
             ),
         ]
+        if self.sharing is not None:
+            controls.append(
+                SharingCard(
+                    self.sharing,
+                    self.components,
+                    self.colors,
+                    self.setting_card,
+                    self.show_snackbar,
+                )
+            )
         if self.is_thin_client:
             controls.append(
                 ft.Text(t("settings.connection.server_side"), size=12, color=self.colors.muted)

@@ -19,7 +19,28 @@ The packaged desktop build is windowless and has no console to read from, which 
 4. Chronicler opens straight into the app.
 5. To transcribe, normalize or record audio, open **Settings** and click **Install** under **Optional components**. A new component works right away, without a restart. With **Install without asking** on, the buttons install what they need themselves. **Remove** takes a component away again at the next start. On Linux, recording also needs PortAudio from the system; Settings shows the command when it is missing.
 
+### Sharing your workspace with another computer
+
+This needs no terminal. Both computers have to be on the same network and run the same version of Chronicler.
+
+1. On the computer with the chronicles, open **Settings** and turn on **Share this workspace** under **Connection**. The first time, it offers to install the **Server** component.
+2. Windows may ask whether Chronicler, or Python, may use the network. Allow it for **private networks**.
+3. On the other computer, open **Settings**, click **Change** under **Connection** and choose **Thin Client**.
+4. Enter the **Server address** and **API key** that the first computer shows. The buttons beside them copy them.
+
+Sharing works as long as Chronicler is open on the first computer, and has to be turned on again after it was closed. **New key** disconnects every other computer.
+
+If the other computer cannot connect:
+
+- Pick another address when there are several: a VPN, WSL or Hyper-V has its own.
+- Check that Windows treats the network as a private one, and that the firewall allows Chronicler or Python.
+
+The connection is not encrypted, so only do this on a network you trust.
+
 ### Running as a Server
+
+For a computer without a screen. On one with a screen, sharing from the app is easier.
+
 
 Pass the setup as flags, or as environment variables for a container or service:
 
@@ -40,7 +61,7 @@ is fine on a network you trust. Anywhere else, bind it to loopback with
 
 ### Running as a Thin Client
 
-1. Ensure you have a Chronicler Server running and you have its URL and API key.
+1. Have the address and API key ready. A computer that shares its workspace shows both in **Settings**.
 2. Start Chronicler and pick **Thin Client** in the wizard.
 3. Enter the Server URL (e.g., `http://192.168.1.10:8000`).
 4. Enter the API key from the server. It must match the server's key, so it cannot be generated here — both fields are required.

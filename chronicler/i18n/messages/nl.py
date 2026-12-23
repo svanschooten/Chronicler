@@ -58,6 +58,41 @@ MESSAGES = {
             ),
             "full_stack": "Volledige installatie",
         },
+        "sharing": {
+            "title": "Deze werkruimte delen",
+            "description": (
+                "Andere computers in je netwerk kunnen die dan gebruiken, zolang Chronicler "
+                "hier openstaat."
+            ),
+            "warning": (
+                "De verbinding is niet versleuteld, dus deel alleen op een netwerk dat je "
+                "vertrouwt, zoals thuis. Windows kan vragen of Chronicler (of Python) het "
+                "netwerk mag gebruiken: sta privénetwerken toe."
+            ),
+            "enter_there": (
+                "Open op de andere computer Instellingen > Verbinding > Wijzigen, kies Thin "
+                "client en vul in:"
+            ),
+            "several": (
+                "Deze computer heeft meerdere adressen. Kies een ander als de andere computer "
+                "geen verbinding krijgt."
+            ),
+            "no_network": "Deze computer is niet verbonden met een netwerk.",
+            "new_key": "Nieuwe sleutel",
+            "new_key_confirm": (
+                "Elke verbonden computer raakt de verbinding kwijt tot je daar de nieuwe "
+                "sleutel invult."
+            ),
+            "key_is_fixed": (
+                "Deze sleutel komt uit CHRONICLER_API_KEY. Wijzig hem daar en start Chronicler "
+                "daarna opnieuw."
+            ),
+            "copy": "Kopiëren",
+            "copied": "Gekopieerd",
+            "copy_failed": "Kopiëren is mislukt: {error}",
+            "failed": "De werkruimte kon niet worden gedeeld: {error}",
+            "on": "Gedeeld in je netwerk",
+        },
         "transcription": {
             "title": "Standaardwaarden transcriptie",
             "subtitle": (
@@ -511,8 +546,8 @@ MESSAGES = {
             "thin_client": "Thin client",
             "thin_client_description": "Verbinden met een Chronicler Server die het werk doet.",
             "server_note": (
-                "Chronicler als server draaien stel je in vanaf een terminal: "
-                "start met het argument 'server'."
+                "Wil je deze computer door andere laten gebruiken, kies dan Volledig lokaal en "
+                "zet Deze werkruimte delen aan bij Instellingen."
             ),
         },
         "workspace": {
@@ -542,8 +577,8 @@ MESSAGES = {
             "url_required": "Een serveradres is verplicht.",
             "key_label": "API-sleutel",
             "key_description": (
-                "Vraag de beheerder om de sleutel van de server - die moet overeenkomen en "
-                "kan hier dus niet gegenereerd worden."
+                "De andere computer toont die bij Instellingen, onder Deze werkruimte delen. "
+                "Vraag die bij een server zonder scherm aan wie hem heeft ingesteld."
             ),
             "key_required": "Een API-sleutel is verplicht.",
         },

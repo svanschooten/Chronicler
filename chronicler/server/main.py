@@ -87,6 +87,23 @@ def build_rpc_server(db_manager: DatabaseManager, settings: Settings) -> RpcServ
     )
 
 
+class _EmbeddedServer(uvicorn.Server):
+    """Leaves the stop signals alone: they belong to the program it runs in."""
+
+    @contextmanager
+    def capture_signals(self) -> Iterator[None]:
+        yield
+
+
+def embedded_server(app) -> uvicorn.Server:
+    """
+    A server for a program that has a life of its own, as the desktop has. It serves on
+    sockets its caller opened, because on a taken port Uvicorn itself would exit the process.
+    """
+    # Without a limit, one stuck download would keep the window from closing.
+    return _EmbeddedServer(uvicorn.Config(app, log_config=None, timeout_graceful_shutdown=5))
+
+
 @contextmanager
 def _outlive_stop_signals() -> Iterator[None]:
     """

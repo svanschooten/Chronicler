@@ -233,10 +233,15 @@ class ServerSettings(BaseModel):
     """What a server lets the clients holding its API key do."""
 
     # Where a chronicle's project.db may be created or linked by a remote caller. Empty, the
-    # default, allows none: a server keeps its chronicles in its workspace. The full-stack
-    # app ignores this, since there the caller is the machine's own user. See
+    # default, allows none: a server keeps its chronicles in its workspace. The app's own
+    # window ignores this, since there the caller is the machine's own user. See
     # docs/security.md.
     linked_chronicle_dirs: list[Path] = Field(default_factory=list)
+
+    # For "Share this workspace" in the desktop app, which picks and saves both itself. The
+    # `server` command has --port.
+    share_port: int | None = Field(default=None, ge=1, le=65535)
+    share_address: str | None = None
 
 
 class ExtrasSettings(BaseModel):
