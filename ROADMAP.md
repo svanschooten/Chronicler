@@ -56,6 +56,8 @@ ticket first.
 ## Distribution and CI
 
 - A macOS package, and the macOS CI entry back once `.venv` cache reuse is fixed.
+- Signing the Windows release, once the project is known well enough for SignPath. What it
+  takes is in [ticket 111](tickets/111-A3_spike_code_signing.md).
 
 ## Later
 

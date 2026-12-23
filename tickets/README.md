@@ -388,4 +388,4 @@ applying to SignPath needs 108 and 109.
 
 - [x] [110-D6 The README is too long, and buries how to get the app](110-D6_shorter_readme.md) · medium · M · after 109
 
-- [ ] [111-A3 Spike: decide whether and how to sign the Windows release](111-A3_spike_code_signing.md) · medium · S
+- [x] [111-A3 Spike: decide whether and how to sign the Windows release](111-A3_spike_code_signing.md) · medium · S
