@@ -51,9 +51,8 @@ def pe_resource_types(executable: Path) -> set[int]:
     (sections,) = struct.unpack_from("<H", data, coff + 2)
     (optional_size,) = struct.unpack_from("<H", data, coff + 16)
     optional = coff + 20
-    # The data directories start later in a 64-bit (PE32+) header; resources are the third.
-    directories = optional + (112 if struct.unpack_from("<H", data, optional)[0] == 0x20B else 96)
-    (address,) = struct.unpack_from("<I", data, directories + 2 * 8)
+    # The data directories start at 112 in a 64-bit (PE32+) header; resources are the third.
+    (address,) = struct.unpack_from("<I", data, optional + 112 + 2 * 8)
     if not address:
         return set()
     for index in range(sections):

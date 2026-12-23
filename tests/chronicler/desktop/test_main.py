@@ -312,6 +312,8 @@ async def test_the_window_gets_the_shipped_icon_on_windows(page, monkeypatch, tm
     icon = Path(page.window.icon)
     assert icon.is_absolute() and icon.is_file()
     assert icon.name == "icon.ico"
+    # Nothing else in this startup updates the page: the wizard is skipped and the app stubbed.
+    page.update.assert_called_once_with()
 
 
 @pytest.mark.asyncio
@@ -321,3 +323,4 @@ async def test_other_platforms_are_given_no_window_icon(page, monkeypatch, tmp_p
     await started_on("linux", page, monkeypatch, tmp_path)
 
     assert page.window.icon is None
+    page.update.assert_not_called()

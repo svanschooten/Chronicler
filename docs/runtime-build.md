@@ -323,6 +323,6 @@ and goes stale the moment you bump it.
 committed locks themselves (every requirement hashed, no component repeating the base, the
 locked `flet-desktop` matching the shipped client, no `llama-cpp-python`), the pins, the
 PE subsystem and resource readers, the Windows resource script, and the smoke test's server
-step run against a source install. One test compiles and links the resources with the
-Microsoft tools; it runs only on Windows.
+step run against a source install. The launcher build tests use real cargo; on Windows they
+also check that the built executable got its icon and version info.
 `tests/chronicler/core/test_extras.py` and `tests/chronicler/desktop/test_main.py` cover the embedded-runtime behaviour in the app.

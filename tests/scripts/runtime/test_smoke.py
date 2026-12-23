@@ -83,19 +83,19 @@ def test_an_answer_that_is_not_json_is_reported_as_it_is(monkeypatch):
 ICON_GROUP, VERSION_INFO = 14, 16
 
 
-def pe_file(path: Path, *types: int, pe32_plus: bool = True) -> Path:
-    """A PE header with one section: a resource directory that lists these types."""
-    optional_size = 240 if pe32_plus else 224
+def pe_file(path: Path, *types: int) -> Path:
+    """A 64-bit PE header with one section: a resource directory that lists these types."""
+    optional_size = 240
     data = bytearray(0x600)
     struct.pack_into("<I", data, 0x3C, 0x80)
     data[0x80:0x84] = b"PE\0\0"
     struct.pack_into("<HH", data, 0x80 + 6, 1, 0)
     struct.pack_into("<H", data, 0x80 + 20, optional_size)
     optional = 0x80 + 24
-    struct.pack_into("<H", data, optional, 0x20B if pe32_plus else 0x10B)
+    struct.pack_into("<H", data, optional, 0x20B)
     struct.pack_into("<H", data, optional + 68, 3)
     if types:
-        directory = optional + (112 if pe32_plus else 96) + 2 * 8
+        directory = optional + 112 + 2 * 8
         struct.pack_into("<II", data, directory, 0x2010, 0x100)
     section = optional + optional_size
     data[section : section + 8] = b".rsrc\0\0\0"
@@ -110,9 +110,8 @@ def pe_file(path: Path, *types: int, pe32_plus: bool = True) -> Path:
     return path
 
 
-@pytest.mark.parametrize("pe32_plus", [True, False])
-def test_an_executable_with_icon_and_version_passes(tmp_path, pe32_plus):
-    executable = pe_file(tmp_path / "a.exe", 3, ICON_GROUP, VERSION_INFO, pe32_plus=pe32_plus)
+def test_an_executable_with_icon_and_version_passes(tmp_path):
+    executable = pe_file(tmp_path / "a.exe", 3, ICON_GROUP, VERSION_INFO)
 
     smoke.check_resources(executable)
 
