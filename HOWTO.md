@@ -9,7 +9,7 @@ When you run Chronicler for the first time without a configuration file, a confi
 - **Desktop** (`python -m chronicler`, or double-clicking the packaged app) shows the setup wizard **in the window**. It covers the two modes a desktop window runs in — Full Stack and Thin Client — and asks for your language first, so the rest of the wizard is in it.
 - **Server** (`python -m chronicler server`) is set up with flags or environment variables, so it can start under Docker or systemd. In a terminal it asks for a missing workspace.
 
-The packaged desktop build is windowless and has no console to read from, which is why desktop setup happens on screen. To run a server from a release, first run `./Chronicler components install server`, then `./Chronicler server`. On Windows, use `Chronicler-cli.exe` for both. The commands below are written for a source install: with a release, put `./Chronicler` where they say `python -m chronicler`.
+The packaged desktop build is windowless and has no console to read from, which is why desktop setup happens on screen. To run a server from a release, first run `./Chronicler components install server`, then `./Chronicler server`. On Windows, use `Chronicler-cli.exe` for both. The commands below are written for a source install: with a release, put `./Chronicler` (on Windows `Chronicler-cli.exe`) where they say `python -m chronicler`.
 
 ### Running as Full Stack (Local)
 
@@ -130,7 +130,7 @@ depending on the configuration.
 ## Enabling Optional Features
 
 Some features need extra packages, so that the basic app stays small. Without them, the
-feature says what is missing, and the desktop offers to install it where it can.
+button for the feature is greyed out and its tooltip says what is missing.
 
 **A release** installs them as *components*: under **Settings > Optional components**, where
 you can also remove them. For a server, or without a window, use the command line:
@@ -215,9 +215,9 @@ Transcribing a track again replaces only that track's lines, so other tracks sur
 those of the same speaker. Existing speaker names are offered; typing one, in any
 capitalisation, reuses that speaker instead of creating a near-duplicate.
 
-Because each track is assumed to be time-aligned with the others (as separate tracks from
-one recording session are), segment timestamps are used as-is and the combined transcript
-interleaves speakers correctly when sorted.
+Tracks are assumed to start at the same moment, as separate tracks of one recording do. If one
+started later, enter how many seconds later under **Start offset** in the transcribe dialog.
+The combined transcript then has the speakers in the right order.
 
 ---
 
@@ -231,7 +231,9 @@ external drive or manual copies. A whole workspace can live in a synced folder, 
 Every Chronicle is a self-contained directory, so you can share one without the rest of the
 workspace:
 
-* **Copy or archive** `chronicles/<chronicle-id>/` and it takes its transcript, speakers
+* **Export** it as a **Chronicle archive (.zip)**. This is the best way to give one to someone
+  else: only this keeps its title, description and kind.
+* **Copy or archive** `chronicles/<chronicle-id>/`, with Chronicler closed, and it takes its transcript, speakers
   and audio sources with it. It will be migrated to the current schema the first time it
   is opened.
 * **Link an existing Chronicle** with **Import → Link External Chronicle** and pick its
@@ -246,7 +248,7 @@ Chronicle *does* remove its directory.
 
 ## Backing Up
 
-There is nothing Chronicler-specific to do: copy the workspace directory. It contains
+Close Chronicler, and any server that uses the workspace, then copy the workspace directory. It contains
 `chronicler.db` (the Chronicle index, task queue and tags) plus one directory per
 Chronicle, and no absolute paths except in linked-Chronicle records.
 

@@ -185,7 +185,7 @@ retried status writes absorb that (see [Sessions](#sessions)). WAL would let rea
 the writer run together, but it keeps two extra files, `-wal` and `-shm`, beside each
 database, and the database is only consistent with all three together. Sync tools such as
 Dropbox and OneDrive copy files independently and can ship a `project.db` without its
-`-wal`, which loses or corrupts recent writes on the other machine. The README promotes
+`-wal`, which loses or corrupts recent writes on the other machine. `HOWTO.md` suggests
 exactly that kind of storage, so the default journal stays until there is a reason to
 trade that safety away. A chronicle that is copied or shared should be copied while
 Chronicler is closed either way.

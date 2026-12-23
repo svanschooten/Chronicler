@@ -14,13 +14,13 @@
 
 Chronicler keeps the transcripts of your conversations in one place, on your own computer.
 Import a transcript, or record and transcribe audio. Then search it, correct it, summarize it
-and export it. It is for meetings, interviews, lectures, D&D campaigns and anything else that
+and export it as text, subtitles, HTML or PDF. It is for meetings, interviews, lectures, D&D campaigns and anything else that
 was said and that you want to find again.
 
 Each recorded conversation is a **Chronicle**: a folder of its own with the transcript and
 the audio, which you can copy, back up or share. Chronicler is still in alpha.
 
-![A Chronicle open in Chronicler: the transcript of a D&D session with four speakers, and beside it the tags, audio sources and summaries](assets/screenshot.png)
+![A Chronicle open in Chronicler: the transcript of a D&D session with four speakers, and beside it the speakers, tags and summaries](assets/screenshot.png)
 
 ## Download
 
@@ -30,7 +30,8 @@ to install: it is one file.
 
 ### Windows
 
-1. Download `Chronicler.exe` and double-click it.
+1. Download `Chronicler.exe` and double-click it. If your browser warns that the file is not
+   often downloaded, choose to keep it.
 2. Windows shows **"Windows protected your PC"**. Click **More info**, then **Run anyway**.
    It does this because the app is not signed. Do this only for a file that you downloaded
    from this project's [releases page](https://github.com/svanschooten/Chronicler/releases/latest).
@@ -52,6 +53,11 @@ chmod +x Chronicler
 
 Chronicler asks for your language, how it should run (pick **Full Stack** if you are not
 sure) and which folder to keep your Chronicles in. That folder is your **workspace**.
+For a folder that is synced, such as one in Dropbox, read
+[this](#before-you-share-a-workspace) first.
+
+Last, it offers an API key. Click **Skip**: you only need one when another Chronicler connects
+to this computer.
 
 ## Optional components
 
