@@ -3,7 +3,7 @@
 Where Chronicler goes next. What has landed is in [CHANGELOG.md](CHANGELOG.md).
 
 **Concrete work is in [tickets/](tickets/README.md)**, which also gives the order to take
-it in. As of 2026-12-22 every ticket there is done.
+it in. Wave 16 is open: tickets 108-111, about the first download on Windows.
 
 Everything below is direction without a ticket yet. When one is picked up, it gets a
 ticket first.
@@ -49,8 +49,6 @@ ticket first.
 ## Desktop
 
 - Retry every failed task at once. Today it is one button per row.
-- The window shows Flet's default icon, and the release executables have none.
-  `assets/icon.png` is there for both.
 - A deliberately chosen display font, registered through `page.fonts`, if one is wanted.
 - The light theme was changed one fix at a time and has never been reviewed as a palette.
 
