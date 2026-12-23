@@ -7,6 +7,9 @@ from chronicler.core.processing.regex_guard import compile_pattern, run_timed, t
 
 logger = logging.getLogger(__name__)
 
+# `Name: text`, also what the import dialog fills in.
+DEFAULT_PATTERN = r"^([\w .'-]+?)\s*:(.*)$"
+
 
 class Importer(ABC):
     @abstractmethod
@@ -105,4 +108,4 @@ class RegexImporter(Importer):
 
 class DefaultImporter(RegexImporter):
     def __init__(self):
-        super().__init__(r"^([\w .'-]+?)\s*:(.*)$")
+        super().__init__(DEFAULT_PATTERN)

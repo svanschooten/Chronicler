@@ -6,6 +6,7 @@ import flet as ft
 import pytest
 
 from chronicler.core.models import Chronicle
+from chronicler.core.processing.importers import RegexImporter
 from chronicler.desktop.forms import (
     CreateChronicleForm,
     EditChronicleForm,
@@ -145,6 +146,20 @@ def test_transcript_form_defaults_to_group_1_and_2_with_no_timestamps():
     assert options.text_group == 2
     assert options.timestamp_group is None
     assert options.regex
+
+
+def test_the_pattern_the_transcript_form_fills_in_knows_non_ascii_speakers():
+    """Ticket 112: Jürgen's line used to end up in Anna's turn."""
+    options = TranscriptImportForm(MagicMock(), MagicMock()).options()
+    importer = RegexImporter(options.regex, options.speaker_group, options.text_group)
+
+    lines = importer.parse("Anna: hallo\nJürgen: guten Tag\nMary-Ann O'Neil: hi")
+
+    assert [(line.speaker_name, line.text) for line in lines] == [
+        ("Anna", "hallo"),
+        ("Jürgen", "guten Tag"),
+        ("Mary-Ann O'Neil", "hi"),
+    ]
 
 
 def test_transcript_form_parses_group_indices_as_ints():

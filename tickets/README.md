@@ -15,7 +15,8 @@ and their line numbers refer to that commit.
 Tickets 101-105 came out of using 1.2.4, the first release without the optional features
 inside. The design of 102-105 is in
 [docs/superpowers/specs/2026-12-22-components-in-settings-design.md](../docs/superpowers/specs/2026-12-22-components-in-settings-design.md).
-Tickets 108-111 came out of downloading 1.2.5 on Windows as a new user would.
+Tickets 108-111 came out of downloading 1.2.5 on Windows as a new user would, and 112 was
+found along the way.
 
 ## How to use this list
 
@@ -383,6 +384,8 @@ a spike: it ends in a decision and new tickets, not in code. It can start at any
 applying to SignPath needs 108 and 109.
 
 - [x] [108-L22 The Windows executables have no icon, and the window shows Flet's](108-L22_windows_icons.md) · low · S
+
+- [x] [112-M19 The import dialog folds non-ASCII speakers into the previous turn](112-M19_import_dialog_pattern.md) · medium · XS
 
 - [x] [109-D5 Nothing says how to uninstall Chronicler](109-D5_uninstall_instructions.md) · medium · S
 
