@@ -41,7 +41,8 @@ jobs:
           echo "Releasing $version from tag $RAW_TAG"
 
   # Every CI gate, on the commit being released: CI only runs on master and pull requests,
-  # and a tag can point at a commit it never saw. Nothing is built unless these pass.
+  # and a tag can point at a commit it never saw. The builds run at the
+  # same time, and `release` attaches nothing unless these pass.
   checks:
     uses: ./.github/workflows/continuous-integration-workflow.yml
     with:
@@ -52,7 +53,7 @@ jobs:
   # hash-pinned locks it ships. See docs/runtime-build.md.
   runtime:
     name: Build the embedded runtime on ${{ matrix.os }}
-    needs: [version, checks]
+    needs: [version]
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -124,7 +125,8 @@ jobs:
           path: release/
 
   release:
-    needs: [runtime]
+    # `checks` is what keeps an untested build off the release.
+    needs: [version, checks, runtime]
     runs-on: ubuntu-latest
     steps:
       # Only the builds: the `checks` jobs leave their test reports in this run too.

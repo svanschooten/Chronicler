@@ -61,7 +61,7 @@ jobs:
 
       - name: Run the tests
         shell: bash
-        run: pytest -v -s --junitxml=junit.xml --cov=chronicler --cov-report=xml --cov-report=term --cov-fail-under=80
+        run: pytest -n auto -v --junitxml=junit.xml --cov=chronicler --cov-report=xml --cov-report=term --cov-fail-under=80
 
       - name: Upload Test and Coverage Reports
         if: always()
@@ -119,7 +119,7 @@ jobs:
         run: |
           locks=scripts/runtime/locks/${{ runner.os == 'Windows' && 'windows' || 'linux' }}
           python -m pip install --upgrade pip
-          python -m pip install "pytest>=9.1.1,<10" pytest-asyncio "pytest-cov>=7.1.0,<8" "pypdf>=6,<8"
+          python -m pip install "pytest>=9.1.1,<10" pytest-asyncio "pytest-cov>=7.1.0,<8" "pytest-xdist>=3.8,<4" "pypdf>=6,<8"
           python -m pip install --require-hashes --no-deps -r "$locks/base.lock" \
             $(for lock in "$locks"/component-*.lock; do printf -- '-r %s ' "$lock"; done)
           python -m pip install --no-deps -e .
@@ -128,7 +128,7 @@ jobs:
       - name: Run the tests
         shell: bash
         run: |
-          python -m pytest -rs --cov=chronicler --cov-report=term | tee pytest.log
+          python -m pytest -n auto -rs --cov=chronicler --cov-report=term | tee pytest.log
           if grep -E "SKIPPED.*requires the '[a-z]+' extra" pytest.log; then
             echo "::error::A test was skipped for a missing extra"
             exit 1
