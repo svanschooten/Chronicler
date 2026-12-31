@@ -3,7 +3,10 @@
 Where Chronicler goes next. What has landed is in [CHANGELOG.md](CHANGELOG.md).
 
 **Concrete work is in [tickets/](tickets/README.md)**, which also gives the order to take
-it in. As of 2026-12-23 every ticket there is done.
+it in. As of 2026-12-31 one wave is open:
+
+- **Wave 19, better transcription:** a repair for installs from source (122), skipping silence
+  (123), then the decision on a second engine next to Whisper (121).
 
 Everything below is direction without a ticket yet. When one is picked up, it gets a
 ticket first.
@@ -30,7 +33,12 @@ ticket first.
   one ran.
 - Concurrency configured per provider. The worker runs one task at a time.
 - A general per-task CPU timeout. Only regex matching is bounded today.
-- More transcription providers.
+- A second transcription engine next to Whisper. In a first test Cohere's Transcribe 2 Nano made
+  fewer errors in English meetings and Dutch, was faster without a GPU, and timed lines far
+  better, which decides the order of speakers. It knows 14 languages, so Whisper stays. What is
+  left to test is in [ticket 121](tickets/121-A4_spike_second_transcription_provider.md).
+- Hosted transcription, for whoever has no fast computer. The audio would leave the machine and
+  every hour would cost money, so this needs a decision first.
 - More AI tasks: analysis, action items, topic extraction, graph analysis.
 - Semantic search and embeddings.
 

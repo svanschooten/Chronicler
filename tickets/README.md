@@ -18,6 +18,8 @@ inside. The design of 102-105 is in
 Tickets 108-111 came out of downloading 1.2.5 on Windows as a new user would, and 112 was
 found along the way. Ticket 113 came out of the 1.2.6 release.
 Tickets 118-120 came out of a spike into using two computers without a terminal.
+Ticket 121 came out of reading about new transcription models. 122 and 123 were found while
+testing them.
 
 ## How to use this list
 
@@ -68,6 +70,7 @@ Merged tickets are left in for context.
 | Server start and stop | 089 → 097 | Same file, `server/main.py` |
 | Transcript editor | 056 → 086 → 036 → 041 → 082 → 084 → 085 → 098 | Same parts of `desktop/views/transcript/editor.py` and `desktop/widgets.py`. 082 builds on 056 (PR #92) |
 | Components | 100 → 102 → 103 → 104 → 105 | Same code in `scripts/runtime/launcher.py`, `core/extras.py` and the settings page. Each needs the one before it, except that 105 can go before 104 |
+| Transcription | 123 → 121 and what it decides | Same code in `core/processing/transcriber.py` and the transcribe dialog |
 | Speaker matching | 040 → 043 → 083 | Same callers of `get_or_create_speaker` in the handlers and `TranscriptService` |
 
 ## Reading a ticket
@@ -418,3 +421,13 @@ Sharing again after a restart of Windows (120) had not been tried yet when it wa
 - [x] [119-F13 Share this workspace from the desktop app](119-F13_share_this_workspace.md) · high · M
 
 - [x] [120-F14 Keep sharing after closing the window or restarting](120-F14_keep_sharing.md) · low · S to M · after 119
+
+### Wave 19: better transcription
+
+121 is a spike: it ends in a decision and new tickets, not in code. Most of it is answered.
+
+- [ ] [122-H10 A new install from source cannot transcribe anything](122-H10_source_install_cannot_transcribe.md) · high · XS
+
+- [ ] [123-M21 Whisper transcribes the silence too, and writes text there](123-M21_skip_silence.md) · medium · S
+
+- [ ] [121-A4 Spike: decide whether to add Cohere Transcribe 2 next to Whisper](121-A4_spike_second_transcription_provider.md) · medium · S · after 123
