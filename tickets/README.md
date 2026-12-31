@@ -418,3 +418,5 @@ Sharing again after a restart of Windows (120) had not been tried yet when it wa
 - [x] [119-F13 Share this workspace from the desktop app](119-F13_share_this_workspace.md) · high · M
 
 - [x] [120-F14 Keep sharing after closing the window or restarting](120-F14_keep_sharing.md) · low · S to M · after 119
+
+- [ ] New transcription backends
