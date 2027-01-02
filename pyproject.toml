@@ -53,9 +53,11 @@ server = [
 ]
 transcription = [
     "faster-whisper>=1.1,<2",
+    # faster-whisper 1.2.1 cannot open a file with PyAV 19 (ticket 122). Keep both limits equal.
+    "av>=12,<19",
 ]
 normalization = [
-    "av>=12,<20",
+    "av>=12,<19",
     "numpy>=1.26,<3",
 ]
 llm = [

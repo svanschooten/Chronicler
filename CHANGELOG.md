@@ -27,6 +27,12 @@ holds the problem and its evidence.
 | Audit 1-4 | The code audit's first four waves: tickets 001-028, 067 and 068, see below | 2026-11-10 |
 | Audit 5-11 | Quick fixes, safety and search, progress and restore, then a transcript editor that reads like the transcript: see below | 2026-11-17 |
 
+## Wave 19, better transcription
+
+* A new install from source can transcribe again. It got a version of PyAV that faster-whisper
+  cannot use, and every transcription failed. Run `pip install` for the extra again to repair
+  an existing one. Releases were not affected (122).
+
 ## Wave 18, two computers without a terminal (2026-12-23)
 
 * **Change** under Settings > Connection switches between Full Stack and Thin Client, without

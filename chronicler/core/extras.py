@@ -60,14 +60,14 @@ EXTRAS: dict[str, Extra] = {
     "transcription": Extra(
         name="transcription",
         modules=("faster_whisper",),
-        requirements=("faster-whisper>=1.1,<2",),
+        requirements=("faster-whisper>=1.1,<2", "av>=12,<19"),
         download_mb=120,
         has_note=True,
     ),
     "normalization": Extra(
         name="normalization",
         modules=("av", "numpy"),
-        requirements=("av>=12,<20", "numpy>=1.26,<3"),
+        requirements=("av>=12,<19", "numpy>=1.26,<3"),
         download_mb=50,
     ),
     "llm": Extra(
