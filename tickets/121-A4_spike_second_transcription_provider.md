@@ -52,6 +52,7 @@ good turbo is small on read and prepared speech.
 5. What happens outside its 14 languages?
 6. What has to change in the code?
 7. **Open:** does it hold on a real recording, in Dutch, on Windows?
+8. **Open:** does Whisper lose very short answers since 123?
 
 ### answers
 
@@ -117,6 +118,16 @@ so Whisper has to stay. In 40 short Dutch clips, detection was right about as of
 - `clean`, which leaves out "uh" and repetitions, changed next to nothing in the one minute that was tried.
 
 **7. Not yet.** See the gate.
+
+**8. Not known.** Since 123 Whisper times its words. faster-whisper 1.2.1 then gives a segment the times of its
+words, and leaves out a segment that starts and ends at the same moment (`generate_segments` in `transcribe.py`).
+So a single "Yes." whose word is timed to one moment would disappear without a message. That comes from reading
+the code. It did not happen in one clip of 13 seconds, with `tiny` and `base`, which is too little to say.
+
+To check on the real recording of the gate, with the model that is used: count the segments that
+`add_word_timestamps` leaves with an equal start and end, and listen to what was said there. If it happens, keep
+the times that the segment had before. It also counts for the comparison: Nano has to beat a Whisper that does
+not lose them.
 
 ### other models
 

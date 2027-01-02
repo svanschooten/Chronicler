@@ -110,7 +110,8 @@ def transcribe_audio(
         raise_if_cancelled()
         if on_progress is not None and duration > 0:
             on_progress(min(segment.end / duration, 1.0))
-        for text, start, end in _lines_of(segment):
+        parts = list(_lines_of(segment))
+        for text, start, end in parts:
             if not text.strip():
                 continue
             lines.append(
@@ -120,6 +121,7 @@ def transcribe_audio(
                     start_time=start,
                     end_time=end,
                     synthetic_timing=False,
+                    part_of_segment=len(parts) > 1,
                 )
             )
     return lines

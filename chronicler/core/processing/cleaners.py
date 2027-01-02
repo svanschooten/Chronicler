@@ -24,6 +24,11 @@ def normalize_for_comparison(text: str) -> str:
     return " ".join(stripped.split()).casefold()
 
 
+def _is_part(line: TranscriptLine) -> bool:
+    """Whether a line was cut from a longer segment at a pause, and says something."""
+    return bool(line.part_of_segment) and bool(normalize_for_comparison(line.text))
+
+
 class CleaningRule(ABC):
     """One transformation over a transcript, returning a new list of lines."""
 
@@ -73,7 +78,8 @@ class DropEmpty(CleaningRule):
 class DropHallucinations(CleaningRule):
     """
     Removes lines matching a phrase the model is known to invent during silence. The default
-    phrases are never read as patterns: `.` and `...` would match every short line.
+    phrases are never read as patterns: `.` and `...` would match every short line. A "You."
+    that was cut from a longer segment is an answer, and stays.
     """
 
     def __init__(self, phrases: list[str], match: HallucinationMatch):
@@ -93,7 +99,7 @@ class DropHallucinations(CleaningRule):
     def apply(self, lines: list[TranscriptLine]) -> list[TranscriptLine]:
         if not self._phrases:
             return list(lines)
-        return [line for line in lines if not self._is_hallucination(line.text)]
+        return [line for line in lines if _is_part(line) or not self._is_hallucination(line.text)]
 
     def _is_hallucination(self, text: str) -> bool:
         if self._match == "exact":
@@ -138,7 +144,8 @@ class DropDuplicateSegments(CleaningRule):
 class DropRepeats(CleaningRule):
     """
     Removes a line repeating that speaker's previous line within the time window, counted
-    from the copy that was kept. The same words after something else are a new answer.
+    from the copy that was kept. The same words after something else are a new answer. A line
+    that was cut from a longer segment is not compared: whole, that segment was kept.
     """
 
     def __init__(self, window_seconds: float):
@@ -150,6 +157,10 @@ class DropRepeats(CleaningRule):
         previous: dict[str | None, tuple[str, float]] = {}
         result = []
         for line in lines:
+            if _is_part(line):
+                previous.pop(line.speaker_name, None)
+                result.append(line)
+                continue
             text = normalize_for_comparison(line.text)
             last_text, kept_at = previous.get(line.speaker_name, (None, 0.0))
             if text == last_text and line.start_time - kept_at <= self._window:

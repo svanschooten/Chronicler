@@ -8,7 +8,9 @@ from chronicler.core.config_sections import (
     TranscriptionSettings,
     language_choices,
 )
+from chronicler.core.models import TranscriptLine
 from chronicler.core.processing import transcriber
+from chronicler.core.processing.cleaners import TranscriptCleaner
 from chronicler.core.processing.transcriber import transcribe_audio
 
 
@@ -164,6 +166,28 @@ class TestSkippingSilence:
             ("Right.", 10.0, 10.4),
             ("All that.", 58.0, 58.9),
         ]
+        assert all(line.part_of_segment for line in lines)
+
+    def test_cleaning_keeps_short_answers_that_were_one_segment(self, whisper):
+        """As one line they were kept, so cutting them apart must not lose them."""
+        _, model = whisper
+        words = _words((" Yes.", 10.0, 10.4), (" Yes.", 58.0, 58.4), (" You.", 90.0, 90.4))
+        model.transcribe.return_value = (
+            [_Segment(" Yes. Yes. You.", 10.0, 90.4, words)],
+            MagicMock(),
+        )
+        lines = transcribe_audio("a.wav", "GM")
+        for start in (30.0, 70.0):
+            lines.append(
+                TranscriptLine(
+                    speaker_name="Ada", text=f"At {start}?", start_time=start, end_time=start
+                )
+            )
+        lines.sort(key=lambda line: line.start_time)
+
+        cleaned = TranscriptCleaner().clean(lines)
+
+        assert [line.text for line in cleaned] == ["Yes.", "At 30.0?", "Yes.", "At 70.0?", "You."]
 
     def test_a_short_pause_stays_within_the_line(self, whisper):
         _, model = whisper
@@ -175,6 +199,7 @@ class TestSkippingSilence:
         assert [(line.text, line.start_time, line.end_time) for line in lines] == [
             ("All that.", 1.0, 2.4)
         ]
+        assert not lines[0].part_of_segment
 
 
 class TestLanguageChoices:

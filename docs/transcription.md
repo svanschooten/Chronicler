@@ -40,6 +40,10 @@ transcribes only that. The times of the lines stay those of the whole track.
 - Very quiet speech can be taken for silence. In a test with meeting tracks, over 90% of the
   speech was still found at -65 dBFS, and at -75 dBFS a quarter to most of it was lost. Turn the
   option off for such a track, or normalize it first.
+- When no speech is found in a track that already has lines, the task fails and the lines stay.
+  A track without lines just stays empty.
+- A line that was cut at a pause is marked in the `part_of_segment` column, for
+  [cleaning](cleaning.md).
 
 Measured on two English meeting tracks and two Dutch ones with `turbo`: ticket 123.
 

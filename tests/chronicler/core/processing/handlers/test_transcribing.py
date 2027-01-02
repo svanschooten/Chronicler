@@ -705,3 +705,46 @@ async def test_a_cancelled_transcription_marks_the_source_and_writes_no_lines(tm
         assert await _lines(db_manager, chronicle_id) == []
     finally:
         await db_manager.close_all()
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("skip_silence", [True, False])
+async def test_a_track_without_speech_only_loses_its_lines_when_silence_was_heard_too(
+    tmp_path, skip_silence
+):
+    """Very quiet speech can be taken for silence, and then the lines would just be gone."""
+    db_manager = DatabaseManager(tmp_path)
+    await db_manager.init_archive()
+    try:
+        async with db_manager.get_archive_session() as session:
+            chronicle = await SQLiteChronicleRepository(session).create(Chronicle(title="Quiet"))
+        handlers = TranscribeHandler(db_manager)
+
+        async def transcribe(*segments):
+            task, audio_file = await _make_transcribe_task(
+                db_manager, chronicle.id, "Alice", skip_silence=skip_silence
+            )
+            with patch(
+                "chronicler.core.processing.transcriber.transcribe_audio",
+                side_effect=_fake_transcription(*segments),
+            ):
+                await handlers.handle_transcribe(task, _noop_progress)
+            return audio_file
+
+        # Without lines to lose, an empty result is fine.
+        await transcribe()
+        audio_file = await transcribe(("Hello there", 0.0, 1.0))
+        if skip_silence:
+            with pytest.raises(RuntimeError, match="Skip silence"):
+                await transcribe()
+        else:
+            await transcribe()
+
+        session = await db_manager.get_project_session(str(chronicle.id))
+        async with session:
+            lines = await SQLiteTranscriptRepository(session).get_lines()
+            source = await SQLiteAudioSourceRepository(session).get_by_filename(audio_file.name)
+        assert [line.text for line in lines] == (["Hello there"] if skip_silence else [])
+        assert ("Skip silence" in (source.transcription_error or "")) is skip_silence
+    finally:
+        await db_manager.close_all()

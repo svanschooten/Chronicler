@@ -63,7 +63,11 @@ Whisper its previous text (`condition_on_previous_text`) made lines longer and l
 silences of two seconds, the default of faster-whisper, once gave a runaway "yeah, yeah, yeah" of 111 words. With
 half a second that did not happen in these runs, but it can with any Whisper.
 
-Not checked on a recording of our own.
+A line that was cut at a pause is marked, so that a clean does not delete a second "Yes." as a repeat. When no speech
+is found in a track that already has lines, they stay and the task fails.
+
+Not checked on a recording of our own. Whether very short answers get lost is question 8 of
+[121](121-A4_spike_second_transcription_provider.md).
 
 ### related tickets
 
