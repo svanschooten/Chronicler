@@ -121,6 +121,11 @@ MESSAGES = {
                 "Wie sicher das Modell sein muss, dass ein Abschnitt Stille ist, bevor er "
                 "verworfen wird. Senken Sie den Wert bei erfundenen Sätzen."
             ),
+            "skip_silence": "Stille überspringen",
+            "skip_silence_description": (
+                "Zuerst die Sprache suchen und nur diese transkribieren. Schneller und verhindert "
+                "erfundenen Text. Ausschalten, wenn sehr leise Sprache fehlt."
+            ),
             "normalize_first": "Audio vor der Transkription normalisieren",
             "normalize_first_description": (
                 "Jede Aufnahme zuerst angleichen. Bereits normalisierte Aufnahmen werden "
@@ -417,6 +422,8 @@ MESSAGES = {
         "model": "Whisper-Modell",
         "threshold": "Stilleschwelle",
         "threshold_invalid": "Zahl zwischen 0 und 1 eingeben",
+        "skip_silence": "Stille überspringen",
+        "skip_silence_hint": "Ausschalten und erneut transkribieren, wenn leise Sprache fehlt.",
         "normalize_first": "Audio zuerst normalisieren",
         "already_normalized": "Eine normalisierte Kopie ist vorhanden und wird verwendet.",
         "save_speaker": "Nur Sprecher speichern",

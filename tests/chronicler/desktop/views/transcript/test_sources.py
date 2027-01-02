@@ -21,6 +21,7 @@ def _choice(**overrides):
         "model_size": "base",
         "no_speech_threshold": 0.6,
         "normalize_first": False,
+        "skip_silence": True,
         "transcribe": True,
     }
     values.update(overrides)
@@ -294,6 +295,7 @@ class TestTranscribing:
                 model_size="medium",
                 no_speech_threshold=0.4,
                 normalize_first=True,
+                skip_silence=False,
                 transcribe=True,
                 start_offset=90.0,
             )
@@ -309,6 +311,7 @@ class TestTranscribing:
             "model_size": "medium",
             "no_speech_threshold": 0.4,
             "normalize_first": True,
+            "skip_silence": False,
             "start_offset": 90.0,
         }
 

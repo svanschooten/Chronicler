@@ -1,3 +1,4 @@
+from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -12,10 +13,15 @@ from chronicler.core.processing.transcriber import transcribe_audio
 
 
 class _Segment:
-    def __init__(self, text, start, end):
+    def __init__(self, text, start, end, words=None):
         self.text = text
         self.start = start
         self.end = end
+        self.words = words
+
+
+def _words(*timed):
+    return [SimpleNamespace(word=word, start=start, end=end) for word, start, end in timed]
 
 
 @pytest.fixture(autouse=True)
@@ -120,6 +126,55 @@ class TestTranscriptionParameters:
         lines = transcribe_audio("a.wav", "GM")
 
         assert [(line.speaker_name, line.text) for line in lines] == [("GM", "Hello")]
+
+
+class TestSkippingSilence:
+    """Ticket 123."""
+
+    def test_it_is_on_by_default(self, whisper):
+        _, model = whisper
+
+        transcribe_audio("a.wav", "GM")
+
+        assert model.transcribe.call_args.kwargs["vad_filter"] is True
+        assert model.transcribe.call_args.kwargs["word_timestamps"] is True
+
+    def test_it_can_be_turned_off_in_the_settings_and_for_one_run(self, whisper):
+        _, model = whisper
+
+        transcribe_audio("a.wav", "GM", settings=TranscriptionSettings(skip_silence=False))
+        assert model.transcribe.call_args.kwargs["vad_filter"] is False
+        assert model.transcribe.call_args.kwargs["word_timestamps"] is False
+
+        transcribe_audio("a.wav", "GM", skip_silence=False)
+        assert model.transcribe.call_args.kwargs["vad_filter"] is False
+
+    def test_a_line_ends_where_the_speaker_pauses(self, whisper):
+        """Else the answer after the pause gets the time of what was said before it."""
+        _, model = whisper
+        words = _words((" Right.", 10.0, 10.4), (" All", 58.0, 58.2), (" that.", 58.3, 58.9))
+        model.transcribe.return_value = (
+            [_Segment(" Right. All that.", 10.0, 58.9, words)],
+            MagicMock(),
+        )
+
+        lines = transcribe_audio("a.wav", "GM")
+
+        assert [(line.text, line.start_time, line.end_time) for line in lines] == [
+            ("Right.", 10.0, 10.4),
+            ("All that.", 58.0, 58.9),
+        ]
+
+    def test_a_short_pause_stays_within_the_line(self, whisper):
+        _, model = whisper
+        words = _words((" All", 1.0, 1.2), (" that.", 1.9, 2.4))
+        model.transcribe.return_value = ([_Segment(" All that.", 1.0, 2.4, words)], MagicMock())
+
+        lines = transcribe_audio("a.wav", "GM")
+
+        assert [(line.text, line.start_time, line.end_time) for line in lines] == [
+            ("All that.", 1.0, 2.4)
+        ]
 
 
 class TestLanguageChoices:

@@ -73,7 +73,8 @@ been trained on them. The first three rows are Whisper, called as the app does, 
 | Parakeet TDT 0.6B v3 | 25.1 | 6.8 | 14.3 | 8.3 |
 
 Most of the lead over Whisper in Dutch disappears once Whisper skips silence. In conversation Nano stays well
-ahead. Each track has 370 to 692 words, so a difference of one or two points means nothing.
+ahead. Ticket 123 has since
+made `turbo` a little better still: 14.9, 14.3, 12.0 and 5.8, which is what Nano has to beat. Each track has 370 to 692 words, so a difference of one or two points means nothing.
 
 Others found different things: a few people report results on their own recordings that are worse than Whisper's.
 Those were seen in search results and not read in full.

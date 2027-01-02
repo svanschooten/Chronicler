@@ -120,6 +120,11 @@ MESSAGES = {
                 "Hoe zeker het model moet zijn dat een fragment stilte is voordat het "
                 "wordt weggelaten. Verlaag dit als er verzonnen zinnen verschijnen."
             ),
+            "skip_silence": "Stilte overslaan",
+            "skip_silence_description": (
+                "Zoek eerst de spraak en transcribeer alleen die. Sneller, en voorkomt verzonnen "
+                "tekst. Zet dit uit als heel zachte spraak ontbreekt."
+            ),
             "normalize_first": "Audio normaliseren voor transcriptie",
             "normalize_first_description": (
                 "Egaliseer elke opname eerst. Al genormaliseerde opnames worden overgeslagen."
@@ -409,6 +414,8 @@ MESSAGES = {
         "model": "Whisper-model",
         "threshold": "Stiltedrempel",
         "threshold_invalid": "Voer een getal tussen 0 en 1 in",
+        "skip_silence": "Stilte overslaan",
+        "skip_silence_hint": "Zet dit uit en transcribeer opnieuw als zachte spraak ontbreekt.",
         "normalize_first": "Eerst audio normaliseren",
         "already_normalized": "Er is al een genormaliseerde kopie; die wordt gebruikt.",
         "save_speaker": "Alleen spreker opslaan",

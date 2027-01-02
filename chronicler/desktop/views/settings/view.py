@@ -216,6 +216,15 @@ class SettingsView(ft.Column):
                 self._text_field("transcription.no_speech_threshold", width=90),
             ),
             self.setting_card(
+                t("settings.transcription.skip_silence"),
+                t("settings.transcription.skip_silence_description"),
+                ft.Switch(
+                    value=self.settings.transcription.skip_silence,
+                    data="transcription.skip_silence",
+                    on_change=self._switch_changed,
+                ),
+            ),
+            self.setting_card(
                 t("settings.transcription.normalize_first"),
                 t("settings.transcription.normalize_first_description"),
                 self.normalize_first,

@@ -203,6 +203,16 @@ class TestTranscribeParameters:
         assert json.loads(task.data)["language"] == "auto"
 
     @pytest.mark.asyncio
+    async def test_skip_silence_is_carried_also_when_off(self):
+        repository = AsyncMock()
+        repository.create.side_effect = lambda task: task
+        service = TaskService(repository)
+
+        task = await service.queue_transcribe(uuid4(), "/s/a.wav", "GM", skip_silence=False)
+
+        assert json.loads(task.data)["skip_silence"] is False
+
+    @pytest.mark.asyncio
     async def test_normalize_first_is_carried(self):
         repo = MagicMock(spec=SQLiteTaskRepository)
         repo.create = AsyncMock(side_effect=lambda task: task)

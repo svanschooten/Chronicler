@@ -547,6 +547,25 @@ class TestTranscriptionParameters:
             await db_manager.close_all()
 
     @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        ("setting", "on_the_task", "used"),
+        [(True, {}, True), (False, {}, False), (True, {"skip_silence": False}, False)],
+    )
+    async def test_skip_silence_comes_from_the_task_and_then_the_settings(
+        self, tmp_path, setting, on_the_task, used
+    ):
+        from chronicler.core.config import Settings
+
+        settings = Settings()
+        settings.transcription.skip_silence = setting
+
+        db_manager, _, captured, _ = await self._run(tmp_path, settings, on_the_task)
+        try:
+            assert captured["skip_silence"] is used
+        finally:
+            await db_manager.close_all()
+
+    @pytest.mark.asyncio
     async def test_auto_on_the_task_beats_a_configured_language(self, tmp_path):
         from chronicler.core.config import Settings
 

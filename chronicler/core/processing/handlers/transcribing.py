@@ -40,6 +40,7 @@ class TranscriptionParameters:
     model_size: str
     device: str
     compute_type: str
+    skip_silence: bool
 
 
 class TranscribeHandler(HandlerBase):
@@ -58,6 +59,7 @@ class TranscribeHandler(HandlerBase):
             model_size=data.get("model_size", defaults.model_size),
             device=defaults.device,
             compute_type=defaults.compute_type,
+            skip_silence=data.get("skip_silence", defaults.skip_silence),
         )
 
     async def handle_transcribe(self, task: Task, update_progress: ProgressCallback):
@@ -225,6 +227,7 @@ class TranscribeHandler(HandlerBase):
                         model_size=parameters.model_size,
                         device=parameters.device,
                         compute_type=parameters.compute_type,
+                        skip_silence=parameters.skip_silence,
                         on_progress=on_progress,
                     )
                 )
