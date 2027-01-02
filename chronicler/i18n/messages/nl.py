@@ -123,7 +123,8 @@ MESSAGES = {
             "skip_silence": "Stilte overslaan",
             "skip_silence_description": (
                 "Zoek eerst de spraak en transcribeer alleen die. Voorkomt verzonnen "
-                "tekst en geeft de regels betere tijden. Zet dit uit als heel zachte spraak ontbreekt."
+                "tekst en geeft de regels betere tijden. "
+                "Zet dit uit als heel zachte spraak ontbreekt."
             ),
             "normalize_first": "Audio normaliseren voor transcriptie",
             "normalize_first_description": (
