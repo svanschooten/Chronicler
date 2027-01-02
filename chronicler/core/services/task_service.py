@@ -100,6 +100,7 @@ class TaskService:
         model_size: str | None = None,
         normalize_first: bool | None = None,
         start_offset: float | None = None,
+        skip_silence: bool | None = None,
     ) -> Task:
         """
         Queues one track. Omitted parameters fall back to the configured defaults, and an
@@ -116,6 +117,8 @@ class TaskService:
             data["normalize_first"] = normalize_first
         if start_offset is not None:
             data["start_offset"] = start_offset
+        if skip_silence is not None:
+            data["skip_silence"] = skip_silence
 
         task = Task(
             type=TaskType.TRANSCRIBE,

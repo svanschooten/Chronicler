@@ -247,6 +247,10 @@ Transcribing a track again replaces only that track's lines, so other tracks sur
 those of the same speaker. Existing speaker names are offered; typing one, in any
 capitalisation, reuses that speaker instead of creating a near-duplicate.
 
+Silence is skipped, which prevents invented text. If very quiet speech is missing
+from a track, turn off **Skip silence** in the transcribe dialog and transcribe it again. If no
+speech is found at all, the lines the track already had are kept.
+
 Tracks are assumed to start at the same moment, as separate tracks of one recording do. If one
 started later, enter how many seconds later under **Start offset** in the transcribe dialog.
 The combined transcript then has the speakers in the right order.

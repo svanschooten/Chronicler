@@ -428,6 +428,6 @@ Sharing again after a restart of Windows (120) had not been tried yet when it wa
 
 - [ ] [122-H10 A new install from source cannot transcribe anything](122-H10_source_install_cannot_transcribe.md) · high · XS
 
-- [ ] [123-M21 Whisper transcribes the silence too, and writes text there](123-M21_skip_silence.md) · medium · S
+- [x] [123-M21 Whisper transcribes the silence too, and writes text there](123-M21_skip_silence.md) · medium · S
 
 - [ ] [121-A4 Spike: decide whether to add Cohere Transcribe 2 next to Whisper](121-A4_spike_second_transcription_provider.md) · medium · S · after 123

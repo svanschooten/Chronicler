@@ -427,7 +427,19 @@ class TestTranscriptionDefaults:
             "transcription.model_size",
             "transcription.no_speech_threshold",
             "transcription.normalize_first",
+            "transcription.skip_silence",
         } <= paths
+
+    @pytest.mark.asyncio
+    async def test_skip_silence_is_on_and_can_be_turned_off(self, view):
+        built, config = view
+        switch = _inputs(built)["transcription.skip_silence"]
+        assert switch.value is True
+
+        switch.value = False
+        await switch.on_change(MagicMock(control=switch))
+
+        assert yaml.safe_load(config.read_text())["transcription"]["skip_silence"] is False
 
     def test_normalize_first_reflects_the_setting(self, config_file):
         settings = Settings()

@@ -30,6 +30,11 @@ TRANSCRIBE_ENDS = 70
 
 CANCELLED_REASON = "Cancelled"
 
+NO_SPEECH_REASON = (
+    "No speech was found, so the lines this track already had were kept. If the speech is very "
+    "quiet, turn off Skip silence and transcribe it again."
+)
+
 
 @dataclass(frozen=True)
 class TranscriptionParameters:
@@ -40,6 +45,7 @@ class TranscriptionParameters:
     model_size: str
     device: str
     compute_type: str
+    skip_silence: bool
 
 
 class TranscribeHandler(HandlerBase):
@@ -58,6 +64,7 @@ class TranscribeHandler(HandlerBase):
             model_size=data.get("model_size", defaults.model_size),
             device=defaults.device,
             compute_type=defaults.compute_type,
+            skip_silence=data.get("skip_silence", defaults.skip_silence),
         )
 
     async def handle_transcribe(self, task: Task, update_progress: ProgressCallback):
@@ -98,6 +105,13 @@ class TranscribeHandler(HandlerBase):
             lines = await self._transcribe(
                 str(audio_path), speaker_name, parameters, update_progress
             )
+            if (
+                not lines
+                and parameters.skip_silence
+                and await self._track_has_lines(chronicle_id, resolved_path.name)
+            ):
+                # Replacing them with nothing would look like a success.
+                raise RuntimeError(NO_SPEECH_REASON)
         except TaskCancelledError:
             await self._record_failure(chronicle_id, resolved_path.name, CANCELLED_REASON)
             raise
@@ -225,6 +239,7 @@ class TranscribeHandler(HandlerBase):
                         model_size=parameters.model_size,
                         device=parameters.device,
                         compute_type=parameters.compute_type,
+                        skip_silence=parameters.skip_silence,
                         on_progress=on_progress,
                     )
                 )

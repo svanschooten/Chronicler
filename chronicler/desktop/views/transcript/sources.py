@@ -244,6 +244,7 @@ class SourcesPanel(ft.Column):
             no_speech_threshold=choice.no_speech_threshold,
             normalize_first=choice.normalize_first,
             start_offset=choice.start_offset,
+            skip_silence=choice.skip_silence,
         )
         self.show_snackbar(t("tasks.queued_transcribe", name=filename, speaker=choice.speaker))
         await self.load()

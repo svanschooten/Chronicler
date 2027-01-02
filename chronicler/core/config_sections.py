@@ -72,6 +72,7 @@ class TranscriptionSettings(BaseModel):
     language: str | None = None
     no_speech_threshold: float = Field(default=0.6, ge=0.0, le=1.0)
     normalize_first: bool = False
+    skip_silence: bool = True
     device: str = "cpu"
     compute_type: str = "int8"
     available_languages: list[str] = Field(

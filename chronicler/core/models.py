@@ -57,6 +57,9 @@ class TranscriptLine(BaseModel):
     source_id: uuid.UUID | None = None
     # True when start/end are line indices, not seconds. None on rows older than the flag.
     synthetic_timing: bool | None = None
+    # True when a pause cut this line from a longer segment. The cleaner then does not take it
+    # for a repeat or an invention: as part of that segment it never did.
+    part_of_segment: bool | None = None
     chronicle_id: uuid.UUID | None = None
     start_time: float
     end_time: float

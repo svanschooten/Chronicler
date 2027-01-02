@@ -31,6 +31,7 @@ class TranscribeChoice:
     model_size: str
     no_speech_threshold: float
     normalize_first: bool
+    skip_silence: bool
     transcribe: bool
     start_offset: float = 0.0
 
@@ -83,6 +84,12 @@ class TranscribeDialog:
             data="no_speech_threshold",
             value=str(defaults.no_speech_threshold),
             width=140,
+        )
+        self.skip_silence = ft.Checkbox(
+            label=t("transcribe.skip_silence"),
+            data="skip_silence",
+            value=defaults.skip_silence,
+            tooltip=t("transcribe.skip_silence_hint"),
         )
         self.start_offset = ft.TextField(
             label=t("transcribe.start_offset"),
@@ -162,6 +169,7 @@ class TranscribeDialog:
             self.model_size,
             self.threshold,
             self.start_offset,
+            self.skip_silence,
         ]
         if self.normalize is not None:
             controls.append(self.normalize)
@@ -189,6 +197,7 @@ class TranscribeDialog:
             model_size=self.model_size.value or self.settings.transcription.model_size,
             no_speech_threshold=threshold,
             normalize_first=bool(self.normalize.value) if self.normalize is not None else False,
+            skip_silence=bool(self.skip_silence.value),
             transcribe=transcribe,
             start_offset=start_offset,
         )

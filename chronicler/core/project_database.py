@@ -31,6 +31,8 @@ class DBTranscriptLine(ProjectBase):
     text: Mapped[str] = mapped_column(String)
     # Whether the timings are line indices rather than seconds. NULL on older rows.
     synthetic_timing: Mapped[bool | None] = mapped_column(Boolean)
+    # Whether a pause cut this line from a longer segment. NULL on older rows.
+    part_of_segment: Mapped[bool | None] = mapped_column(Boolean)
 
     speaker: Mapped[DBSpeaker | None] = relationship(lazy="selectin")
 

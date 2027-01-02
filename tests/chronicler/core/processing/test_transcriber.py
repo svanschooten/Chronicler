@@ -12,7 +12,10 @@ def _stub_model(*segments):
     """A stand-in for WhisperModel: `transcribe` returns (segments, info)."""
     return SimpleNamespace(
         transcribe=lambda _path, **_kwargs: (
-            [SimpleNamespace(text=text, start=start, end=end) for text, start, end in segments],
+            [
+                SimpleNamespace(text=text, start=start, end=end, words=None)
+                for text, start, end in segments
+            ],
             SimpleNamespace(),
         )
     )

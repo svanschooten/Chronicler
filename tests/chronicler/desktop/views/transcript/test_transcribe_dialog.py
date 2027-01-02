@@ -129,6 +129,18 @@ class TestDefaults:
         await asyncio.wait_for(task, timeout=1)
 
     @pytest.mark.asyncio
+    @pytest.mark.parametrize("on", [True, False])
+    async def test_skip_silence_starts_at_the_configured_default(self, ask, on):
+        settings = Settings()
+        settings.transcription.skip_silence = on
+        task, dialog, _ = await ask(settings=settings)
+
+        assert _fields(dialog)["skip_silence"].value is on
+
+        await dialog.actions[0].on_click(MagicMock())
+        await asyncio.wait_for(task, timeout=1)
+
+    @pytest.mark.asyncio
     async def test_an_already_normalized_source_offers_no_normalize_toggle(self, ask):
         source = _source(normalized_filename="alice.normalized.wav", content_hash="h")
         source.normalization_state = "DONE"
@@ -181,6 +193,7 @@ class TestStartingATranscription:
         fields["model_size"].value = "medium"
         fields["no_speech_threshold"].value = "0.4"
         fields["normalize_first"].value = True
+        fields["skip_silence"].value = False
 
         await dialog.actions[2].on_click(MagicMock())
         choice = await asyncio.wait_for(task, timeout=1)
@@ -191,6 +204,7 @@ class TestStartingATranscription:
             model_size="medium",
             no_speech_threshold=0.4,
             normalize_first=True,
+            skip_silence=False,
             transcribe=True,
         )
 

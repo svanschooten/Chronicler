@@ -97,6 +97,7 @@ class SQLiteTranscriptRepository:
                 end_time=line.end_time,
                 text=line.text,
                 synthetic_timing=line.synthetic_timing,
+                part_of_segment=line.part_of_segment,
             )
             for line in lines
         ]

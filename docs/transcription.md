@@ -14,6 +14,7 @@ explicit task payload  →  settings.transcription  →  the field's own default
 | --------- | ------- | ------- |
 | `language` | `transcription.language` | unset, meaning auto-detect |
 | `no_speech_threshold` | `transcription.no_speech_threshold` | `0.6` |
+| `skip_silence` | `transcription.skip_silence` | on |
 | `model_size` | `transcription.model_size` | `base` |
 | `device` | `transcription.device` | `cpu` |
 | `compute_type` | `transcription.compute_type` | `int8` |
@@ -21,6 +22,30 @@ explicit task payload  →  settings.transcription  →  the field's own default
 A segment is dropped as silence when the model's no-speech probability is **above**
 `no_speech_threshold` and it was not sure of the words either. So a lower value drops more,
 and helps against invented phrases.
+
+With silence skipped the model hardly sees any, so the threshold then does little. It still
+matters with *Skip silence* off.
+
+## Skipping silence
+
+A track per speaker is mostly silence, and Whisper writes text there. With `skip_silence`,
+faster-whisper first finds the speech with a small model that is part of its package, and
+transcribes only that. The times of the lines stay those of the whole track.
+
+- Silences from half a second (`MIN_SILENCE_MS`) are left out.
+- One segment can hold words from both sides of a silence. Its words are therefore timed
+  (`word_timestamps`), and a pause of a second (`LINE_ENDS_AFTER_PAUSE`) starts a new line.
+  Otherwise an answer gets the time of what the speaker said before the pause, and comes before
+  the question.
+- Very quiet speech can be taken for silence. In a test with meeting tracks, over 90% of the
+  speech was still found at -65 dBFS, and at -75 dBFS a quarter to most of it was lost. Turn the
+  option off for such a track, or normalize it first.
+- When no speech is found in a track that already has lines, the task fails and the lines stay.
+  A track without lines just stays empty.
+- A line that was cut at a pause is marked in the `part_of_segment` column, for
+  [cleaning](cleaning.md).
+
+Measured on two English meeting tracks and two Dutch ones with `turbo`: ticket 123.
 
 ## Language
 
@@ -95,7 +120,7 @@ Three layers, narrowest wins:
 | The task payload | this run's overrides | the transcribe dialog |
 | `TranscriptionParameters` | what actually runs | `TranscribeHandler.transcription_parameters()` |
 
-Language, Whisper model, silence threshold and normalize-first are all in both places on
+Language, Whisper model, silence threshold, skip-silence and normalize-first are all in both places on
 purpose: the Settings page is where you set what you almost always want, and the dialog
 is where you deviate for one track without changing it. `data.get(key, default)` means an
 absent key falls back rather than overriding with None.

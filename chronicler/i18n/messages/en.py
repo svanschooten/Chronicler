@@ -117,6 +117,11 @@ MESSAGES = {
                 "How confident the model must be that a segment is silence before it is "
                 "discarded. Lower it if you see invented phrases in quiet passages."
             ),
+            "skip_silence": "Skip silence",
+            "skip_silence_description": (
+                "Find the speech first and transcribe only that. Prevents invented text "
+                "and times the lines better. Turn it off if very quiet speech is missing."
+            ),
             "normalize_first": "Normalize audio before transcribing",
             "normalize_first_description": (
                 "Level each track first. Already-normalized tracks are skipped."
@@ -402,6 +407,8 @@ MESSAGES = {
         "model": "Whisper model",
         "threshold": "Silence threshold",
         "threshold_invalid": "Enter a number between 0 and 1",
+        "skip_silence": "Skip silence",
+        "skip_silence_hint": "Turn this off and transcribe again if very quiet speech is missing.",
         "normalize_first": "Normalize audio first",
         "already_normalized": "A normalized copy already exists and will be used.",
         "save_speaker": "Save speaker only",

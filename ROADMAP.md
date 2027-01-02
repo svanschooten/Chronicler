@@ -36,7 +36,8 @@ ticket first.
 - A second transcription engine next to Whisper. In a first test Cohere's Transcribe 2 Nano made
   fewer errors in English meetings and Dutch, was faster without a GPU, and timed lines far
   better, which decides the order of speakers. It knows 14 languages, so Whisper stays. What is
-  left to test is in [ticket 121](tickets/121-A4_spike_second_transcription_provider.md).
+  left to test is in [ticket 121](tickets/121-A4_spike_second_transcription_provider.md), also
+  whether Whisper now loses very short answers.
 - Hosted transcription, for whoever has no fast computer. The audio would leave the machine and
   every hour would cost money, so this needs a decision first.
 - More AI tasks: analysis, action items, topic extraction, graph analysis.

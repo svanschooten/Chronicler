@@ -81,6 +81,10 @@ you can see and delete an invention, but you cannot see an omission.
 The repeat rule covers the loop case anyway, which is what makes this affordable. See
 the measurement below.
 
+A line that was cut from a longer segment at a pause (`part_of_segment`) is not judged by this
+rule or by the hallucination rule. Two answers of "Yes." with a question in between can be one
+segment for Whisper, and were kept when they were one line.
+
 The repeat rule only looks at the speaker's previous line. It used to look at everything they
 said in the window, which deleted a second "Yes." to another question (115). For an import
 without timestamps the window counts lines, not seconds, which made that worse. On the example
