@@ -119,8 +119,8 @@ MESSAGES = {
             ),
             "skip_silence": "Skip silence",
             "skip_silence_description": (
-                "Find the speech first and transcribe only that. Faster, and prevents invented "
-                "text. Turn it off if very quiet speech is missing."
+                "Find the speech first and transcribe only that. Prevents invented text "
+                "and times the lines better. Turn it off if very quiet speech is missing."
             ),
             "normalize_first": "Normalize audio before transcribing",
             "normalize_first_description": (

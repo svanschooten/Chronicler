@@ -123,8 +123,8 @@ MESSAGES = {
             ),
             "skip_silence": "Stille überspringen",
             "skip_silence_description": (
-                "Zuerst die Sprache suchen und nur diese transkribieren. Schneller und verhindert "
-                "erfundenen Text. Ausschalten, wenn sehr leise Sprache fehlt."
+                "Zuerst die Sprache suchen und nur diese transkribieren. Verhindert "
+                "erfundenen Text und gibt den Zeilen genauere Zeiten. Ausschalten, wenn sehr leise Sprache fehlt."
             ),
             "normalize_first": "Audio vor der Transkription normalisieren",
             "normalize_first_description": (
