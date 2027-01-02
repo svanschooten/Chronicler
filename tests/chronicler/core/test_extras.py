@@ -28,6 +28,13 @@ class TestRegistry:
         for name, extra in extras.EXTRAS.items():
             assert list(extra.requirements) == declared[name], name
 
+    @pytest.mark.parametrize("name", ["transcription", "normalization"])
+    def test_pyav_stays_below_the_version_faster_whisper_cannot_use(self, name):
+        """PyAV 19 dropped an argument that every faster-whisper up to 1.2.1 passes (122)."""
+        limits = [r for r in _pyproject_extras()[name] if r.startswith("av>")]
+
+        assert limits == ["av>=12,<19"]
+
     def test_an_extra_knows_the_modules_its_guard_imports(self):
         assert extras.get_extra("recording").modules == ("sounddevice",)
         assert extras.get_extra("normalization").modules == ("av", "numpy")
